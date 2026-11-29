@@ -1,5 +1,10 @@
 """Build Gym B route highlights (Gym A style) from config.json.
 
+Input: the untouched phone photos in originals/<IMG_n>.HEIC (kept in Git), each
+EXIF-rotated and resized to 1086x1448 (needs pillow-heif). Output: out/<IMG_n>_<colour>.jpg;
+copy those to public/media/gym-b/ and run make_catalog.py. The dense spray wall
+(IMG_7771) is published unprocessed as IMG_7771_spray-wall.jpg.
+
 Each route keeps its colour's holds in colour; the rest of the photo turns soft grey.
 Masks come from HSV colour ranges, cleaned by size, with per-photo boxes that
 exclude wall features of the same colour (stripes, panels, volumes, people) and
@@ -146,6 +151,14 @@ def compose(image, mask, color):
     return (image * alpha + grey * (1 - alpha)).astype(np.uint8)
 
 
+def load_original(photo):
+    from PIL import Image, ImageOps
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+    picture = ImageOps.exif_transpose(Image.open(ROOT / 'originals' / f'{photo}.HEIC')).convert('RGB')
+    return cv2.resize(cv2.cvtColor(np.array(picture), cv2.COLOR_RGB2BGR), (W, H), interpolation=cv2.INTER_AREA)
+
+
 def main(only_photo=None):
     config = json.loads((ROOT / 'config.json').read_text())
     out = ROOT / 'out'
@@ -153,7 +166,7 @@ def main(only_photo=None):
     for photo, spec in config.items():
         if photo.startswith('_') or (only_photo and photo != only_photo):
             continue
-        image = cv2.imread(str(ROOT / 'base' / f'{photo}.png'))
+        image = load_original(photo)
         shared = spec.get('*', {})
         for color, cfg in spec.items():
             if color == '*' or cfg.get('skip'):

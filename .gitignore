@@ -33,3 +33,6 @@ data/compute/
 
 # B5.2 demo accounts with real passwords (copy demo/accounts.example.json), never commit
 /demo/*.local.json
+
+# Gym B highlight build output (copied into public/media/gym-b/)
+/scripts/gym-b-highlights/out/
