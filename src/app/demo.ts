@@ -1,4 +1,4 @@
-import movementRoutes from "../data/movementRoutes.json"
+import { gymBRoutes, movementRoutes, photoRoute } from "../data/routePhotos"
 import type { TechniqueTerm } from "./types"
 
 export const gyms = [
@@ -7,7 +7,7 @@ export const gyms = [
     place: "North District",
     count: 3 + movementRoutes.length,
   },
-  { name: "Gym B", place: "West District", count: 0 },
+  { name: "Gym B", place: "West District", count: gymBRoutes.length },
 ]
 
 export const routes = [
@@ -24,6 +24,7 @@ export const routes = [
     grade: "Demo", version: "Demo case · venue unverified", archived: false,
   })),
   ...movementRoutes,
+  ...gymBRoutes,
 ]
 
 export const similarClimbers = [
@@ -102,7 +103,7 @@ export const routeMedia = (id: string) => {
     const image = `/api/demo-previews/route/${id}/wall`
     return { video: '', poster: image, wall: image, pose: null }
   }
-  const photo = movementRoutes.find((route) => route.id === id)
+  const photo = photoRoute(id)
   if (photo) {
     const image = `${import.meta.env.BASE_URL}${photo.image}`
     return { video: "", poster: image, wall: image, pose: null }

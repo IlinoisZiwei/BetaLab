@@ -1,4 +1,4 @@
-import movementRoutes from "../../data/movementRoutes.json"
+import { photoRoute } from "../../data/routePhotos"
 
 import { MediaImage, VideoThumbnail } from "../shared"
 import type { AppController } from "../useAppController"
@@ -22,8 +22,7 @@ export function RoutePage({
       )}
       <h2 className="route-photo-title">{selectedRoute.name}</h2>
       <MediaImage routeId={selectedRoute.id} wall className="route-image" />
-      {movementRoutes.find((route) => route.id === selectedRoute.id)
-        ?.reviewNote && (
+      {photoRoute(selectedRoute.id)?.reviewNote && (
         <p className="route-photo-note">
           Highlighted holds are awaiting route confirmation.
         </p>

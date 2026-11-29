@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from "react"
-import movementRoutes from "../data/movementRoutes.json"
+import { photoRoute } from "../data/routePhotos"
 import { routeMedia } from "../app/demo"
 
 export function MediaImage({
@@ -17,7 +17,7 @@ export function MediaImage({
       className={`real-media-image ${className}`}
       src={wall ? media.wall : media.poster}
       alt={
-        movementRoutes.find((route) => route.id === routeId)?.name ??
+        photoRoute(routeId)?.name ??
         (wall ? "Climbing wall and holds" : "Climbing recording preview")
       }
       loading="lazy"

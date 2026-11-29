@@ -1,4 +1,4 @@
-import movementRoutes from "../../data/movementRoutes.json"
+import { gymBRoutes, movementRoutes } from "../../data/routePhotos"
 
 import { MediaImage } from "../shared"
 import type { AppController } from "../useAppController"
@@ -56,8 +56,11 @@ export function GymsPage({
             }}
           >
             <span className="gym-cover">
-              {gym.name === "Movement Fishtown" ? (
-                <MediaImage routeId={movementRoutes[0].id} wall />
+              {gym.name === "Movement Fishtown" || gym.name === "Gym B" ? (
+                <MediaImage
+                  routeId={(gym.name === "Gym B" ? gymBRoutes : movementRoutes)[0].id}
+                  wall
+                />
               ) : (
                 <span className="gym-cover-placeholder">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
