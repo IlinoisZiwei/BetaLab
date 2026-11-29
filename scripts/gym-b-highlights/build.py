@@ -84,11 +84,13 @@ def mask_for(image, color, cfg):
     if cfg.get('grow', True) and color not in ('black', 'white'):
         weak = np.zeros_like(keep)
         for lo, hi in cfg.get('ranges', COLORS[color]):
-            lo = (lo[0], int(lo[1] * 0.45), int(lo[2] * 0.5))
+            lo = (lo[0], int(lo[1] * 0.7), int(lo[2] * 0.6))
             weak |= cv2.inRange(hsv, np.array(lo), np.array(hi))
-        near = cv2.dilate(keep, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25)))
-        keep = keep | (weak & near)
-        keep = cv2.morphologyEx(keep, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11)))
+        # grow step by step so the hold only extends through connected same-hue pixels, at most ~8 px
+        grown = keep.copy()
+        for _ in range(4):
+            grown = cv2.dilate(grown, np.ones((5, 5), np.uint8)) & (weak | keep)
+        keep = cv2.morphologyEx(grown, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
     if not cfg.get('fill_holes', True):   # hold shapes that wrap around bare wall: fill only small gaps
         keep = cv2.morphologyEx(keep, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
         count, labels, stats, _ = cv2.connectedComponentsWithStats(255 - keep, 4)
@@ -99,7 +101,7 @@ def mask_for(image, color, cfg):
     contours, _ = cv2.findContours(keep, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     solid = np.zeros_like(keep)
     cv2.drawContours(solid, contours, -1, 255, cv2.FILLED)
-    return cv2.dilate(solid, np.ones((3, 3), np.uint8))
+    return solid
 
 
 def grabcut(image, box):
