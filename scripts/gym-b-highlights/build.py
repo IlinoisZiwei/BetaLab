@@ -1,10 +1,5 @@
 """Build Gym B route highlights (Gym A style) from config.json.
 
-Input: base/<IMG_n>.png next to this script, each photo converted from the
-original HEIC (EXIF-rotated) and resized to 1086x1448. Output: out/<IMG_n>_<colour>.jpg;
-copy those to public/media/gym-b/ and run make_catalog.py. The dense spray
-wall (IMG_7771) is published unprocessed as IMG_7771_spray-wall.jpg.
-
 Each route keeps its colour's holds in colour; the rest of the photo turns soft grey.
 Masks come from HSV colour ranges, cleaned by size, with per-photo boxes that
 exclude wall features of the same colour (stripes, panels, volumes, people) and
@@ -74,8 +69,33 @@ def mask_for(image, color, cfg):
         keep[part] = 255
     # Holds the colour match misses (same colour as the wall behind them):
     # GrabCut inside a tight box drawn around each hold.
+    added = np.zeros_like(keep)
     for box in cfg.get('add', []):
-        keep |= grabcut(image, box)
+        added |= grabcut(image, box)
+    if cfg.get('add_filter'):   # keep only hold-coloured pixels of the GrabCut result
+        allowed = np.zeros_like(keep)
+        for lo, hi in cfg['add_filter']:
+            allowed |= cv2.inRange(hsv, np.array(lo), np.array(hi))
+        added &= allowed
+        added = cv2.morphologyEx(added, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    keep |= added
+    # Shadowed and chalky parts of a hold are the same hue but darker or paler:
+    # add them with a looser threshold, only right next to the detected hold.
+    if cfg.get('grow', True) and color not in ('black', 'white'):
+        weak = np.zeros_like(keep)
+        for lo, hi in cfg.get('ranges', COLORS[color]):
+            lo = (lo[0], int(lo[1] * 0.45), int(lo[2] * 0.5))
+            weak |= cv2.inRange(hsv, np.array(lo), np.array(hi))
+        near = cv2.dilate(keep, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25)))
+        keep = keep | (weak & near)
+        keep = cv2.morphologyEx(keep, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11)))
+    if not cfg.get('fill_holes', True):   # hold shapes that wrap around bare wall: fill only small gaps
+        keep = cv2.morphologyEx(keep, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(255 - keep, 4)
+        for i in range(1, count):
+            if stats[i][4] < cfg.get('max_gap', 2500):
+                keep[labels == i] = 255
+        return cv2.dilate(keep, np.ones((3, 3), np.uint8))
     contours, _ = cv2.findContours(keep, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     solid = np.zeros_like(keep)
     cv2.drawContours(solid, contours, -1, 255, cv2.FILLED)
@@ -90,7 +110,29 @@ def grabcut(image, box):
     return np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
 
 
+def fill_colour(image, mask):
+    """Give shadowed or chalked parts of each hold the hold's own colour (Gym A holds read as solid colour)."""
+    hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV).astype(np.float32)
+    count, labels = cv2.connectedComponents(mask, 8)
+    for i in range(1, count):
+        part = labels == i
+        h, sat, val = hsv[..., 0][part], hsv[..., 1][part], hsv[..., 2][part]
+        strong = sat >= np.percentile(sat, 60)
+        angle = h[strong] / 180 * 2 * np.pi          # hue is circular (red wraps at 0/180)
+        hue = (np.arctan2(np.sin(angle).mean(), np.cos(angle).mean()) % (2 * np.pi)) / (2 * np.pi) * 180
+        target = float(np.median(sat[strong]))
+        weak = sat < target * 0.75
+        idx = np.where(part)
+        sel = (idx[0][weak], idx[1][weak])
+        hsv[..., 0][sel] = hue
+        hsv[..., 1][sel] = target * 0.85
+        hsv[..., 2][sel] = np.clip(val[weak] * 0.92, 0, 255)
+    return cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
+
+
 def compose(image, mask, color):
+    if color not in ('black', 'white'):
+        image = fill_colour(image, mask)
     grey = cv2.cvtColor(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
     if color == 'white':   # Gym A white routes: everything else darker grey
         grey = cv2.addWeighted(grey, 0.75, np.zeros_like(grey), 0.25, 0)
