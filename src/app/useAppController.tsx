@@ -13,7 +13,7 @@ import { type ComputeVideo } from "../compute/CommunityCompute"
 
 import { useMemo, useRef, useState, useEffect } from "react"
 import { api, type UserVideo } from "../api"
-import { Screen, LibraryTab, WorkspaceEntry, BetaOrigin, AttemptRecord, CommunityFeedVideo, routes, similarClimbers, betaCards, routeMedia } from "./shared"
+import { Screen, LibraryTab, WorkspaceEntry, AttemptRecord, CommunityFeedVideo, routes, similarClimbers, betaCards, routeMedia } from "./shared"
 
 // Coordinates feature hooks and cross-page transitions; page markup lives in pages/.
 
@@ -103,7 +103,6 @@ export function useAppController() {
   const [workspaceEntry, setWorkspaceEntry] =
     useState<WorkspaceEntry>("attempt")
   const [workspaceBetaId, setWorkspaceBetaId] = useState("b1")
-  const [betaOrigin, setBetaOrigin] = useState<BetaOrigin>("workspace")
   const [hasAttempt, setHasAttempt] = useState(true)
   const [cueTime, setCueTime] = useState(7)
   const jumpToCueTime = (time: number) => {
@@ -121,6 +120,8 @@ export function useAppController() {
   const [expandedCommunityDescription, setExpandedCommunityDescription] =
     useState<string | null>(null)
   const [communityVideoId, setCommunityVideoId] = useState<string | null>(null)
+  const [viewerFollowing, setViewerFollowing] = useState<string[] | null>(null)
+  const positionedSlide = useRef<HTMLElement | null>(null)
   // N2.8: whose page the author screen shows.
   const [authorId, setAuthorId] = useState<string | null>(null)
   const globalSwipeStart = useRef<{
@@ -253,6 +254,9 @@ export function useAppController() {
     myVideos,
     publicVideos,
     routeBetaVideos,
+    routeBetaLoading,
+    routeBetaError,
+    retryRouteBeta,
     syncVideo,
     removeVideo,
     resetVideos,
@@ -295,6 +299,7 @@ export function useAppController() {
     visibleVideos: [...myVideos, ...publicVideos, ...routeBetaVideos],
     onOpenShared: (id, video) => {
       setCommunityAudience("all")
+      setViewerFollowing(null)
       setCommunityVideoId(id)
       go("communityVideo")
       void refreshPublic(video ?? undefined)
@@ -340,6 +345,7 @@ export function useAppController() {
     setSelectedRoute(route)
     setSelectedGym(route.gym)
     go("route")
+    document.querySelector(".phone-content")?.scrollTo(0, 0)
   }
 
   const openWorkspace = (
@@ -375,11 +381,13 @@ export function useAppController() {
       setHasAttempt(true)
       setUploadState("hidden")
     } else {
-      const existingAttempt = attempts.includes(selectedRoute.id)
-      setHasAttempt(existingAttempt)
+      setActiveAttemptId("")
+      setHasAttempt(false)
+      setBetaVisible(true)
       setUploadState("hidden")
     }
     go("workspace")
+    document.querySelector(".phone-content")?.scrollTo(0, 0)
   }
 
 
@@ -448,6 +456,19 @@ export function useAppController() {
       : allCommunityVideos,
     [allCommunityVideos, communityAudience, following],
   )
+  // Preserve the opened Following queue while a viewer follows or unfollows.
+  const viewerVideos = useMemo(
+    () => viewerFollowing
+      ? allCommunityVideos.filter((video) => !video.is_preset_sample && viewerFollowing.includes(video.owner_id))
+      : allCommunityVideos,
+    [allCommunityVideos, viewerFollowing],
+  )
+  const openFeedVideo = (videoId: string) => {
+    setViewerFollowing(communityAudience === "following" ? following : null)
+    setCommunityVideoId(videoId)
+    setExpandedCommunityDescription(null)
+    go("communityVideo")
+  }
   // Saved items resolved for My Library: uploads as returned, samples from the bundled feed.
   const savedLibraryVideos: (CommunityFeedVideo & { saved_at: string })[] = useMemo(
     () =>
@@ -472,6 +493,7 @@ export function useAppController() {
   }
   const openAuthorVideo = (video: UserVideo) => {
     setCommunityAudience("all")
+    setViewerFollowing(null)
     setCommunityVideoId(video.id)
     go("communityVideo")
     void refreshPublic(video)
@@ -479,11 +501,11 @@ export function useAppController() {
   const openSavedSample = (video: CommunityFeedVideo) => {
     if (allCommunityVideos.some((item) => item.id === video.id)) {
       setCommunityAudience("all")
+      setViewerFollowing(null)
       setCommunityVideoId(video.id)
       go("communityVideo")
     } else if (video.is_preset_beta) {
       setWorkspaceBetaId(video.id.slice("preset-beta-".length))
-      setBetaOrigin("community")
       go("beta")
     }
   }
@@ -510,13 +532,19 @@ export function useAppController() {
   })
 
   useEffect(() => {
-    if (screen !== "communityVideo" || !communityVideoId) return
-    requestAnimationFrame(() =>
-      document
-        .getElementById(`community-video-${communityVideoId}`)
-        ?.scrollIntoView({ block: "start" }),
-    )
-  }, [screen, communityVideoId, communityVideos])
+    if (screen !== "communityVideo" || !communityVideoId) {
+      positionedSlide.current = null
+      return
+    }
+    const frame = requestAnimationFrame(() => {
+      const slide = document.getElementById(`community-video-${communityVideoId}`)
+      if (slide && slide !== positionedSlide.current) {
+        slide.scrollIntoView({ block: "start" })
+        positionedSlide.current = slide
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [screen, communityVideoId, viewerVideos])
 
   const gymResults = catalogGyms.filter((gym) =>
     `${gym.name} ${gym.place}`
@@ -641,11 +669,13 @@ export function useAppController() {
       }))
     return wantedRoutes.map((id) => ({
       id,
-      label: routes.find((route) => route.id === id)?.name ?? id,
+      label: catalogRoutes.find((route) => route.id === id)?.name ??
+        routes.find((route) => route.id === id)?.name ?? id,
       meta: "Want to try",
       target: "route" as const,
     }))
   }, [
+    catalogRoutes,
     attempts,
     attemptRecords,
     jobs,
@@ -664,15 +694,19 @@ export function useAppController() {
         communitySearch, setCommunitySearch, communityAudience, setCommunityAudience,
         communityGymFilter, setCommunityGymFilter,
         catalogGyms, communityGradeFilter, setCommunityGradeFilter, catalogRoutes,
-        communityResults, setCommunityVideoId, setExpandedCommunityDescription, go,
+        communityResults, openFeedVideo,
         communityVideos, publicHasMore, publicLoading, publicError, loadMorePublic, retryPublic,
         session, following, toggleFollow,
       },
       communityVideoScreen: {
-        communityVideos, communityVideoId, catalogRoutes, expandedCommunityDescription,
+        communityVideos: viewerVideos, communityVideoId, catalogRoutes, expandedCommunityDescription,
         back, social, toggleSocial, shareVideo, danmakuOn, toggleDanmaku,
         session, expireSession, updateCommentCount, setComputeVideo, setExpandedCommunityDescription,
         following, toggleFollow, openAuthor,
+        openVideoRoute: (videoId: string, route: (typeof routes)[number]) => {
+          setCommunityVideoId(videoId)
+          openRoute(route)
+        },
       },
       authorScreen: {
         userId: authorId, session, following, toggleFollow, openVideo: openAuthorVideo,
@@ -680,31 +714,32 @@ export function useAppController() {
       },
       gymsScreen: { search, setSearch, gymResults, setSelectedGym, go },
       galleryScreen: { selectedGym, catalogRoutes, gradeFilter, setGradeFilter, wantedRoutes, openRoute, catalog, toggleWanted },
-      routeScreen: { selectedGym, selectedRoute, openWorkspace, routeAttempts },
+      routeScreen: {
+        selectedGym, selectedRoute, openWorkspace, routeAttempts,
+        wanted: wantedRoutes.includes(selectedRoute.id), toggleWanted,
+      },
       workspaceScreen: {
         selectedGym, selectedRoute, hasAttempt, isOwnUploadedVideo,
         setManageMode, manageMode, isPresetSample, activeAttempt,
         workspaceSource, jobs, activeAttemptId, workspaceEntry,
         communityBetaVideo, changeVideo, activeVideo, myVideos,
         deleteActiveVideo, session, setSourceResultTask, analysisPendingVideoId,
-        setJobs, setComputeVideo, uploadState, cueTime,
-        jumpToCueTime, selectedBeta, setUploadState, uploadInputRef,
+        setJobs, setComputeVideo, uploadState, setUploadState, uploadInputRef,
         chooseUpload, back, selectedUploadUrl, selectedUpload,
         uploadError, generationMessage, uploadTitle, setUploadTitle,
         uploadDescription, setUploadDescription, uploadPrivacy, setUploadPrivacy,
         setShareAsBeta, shareAsBeta, saveUploadedAttempt, uploadProgress,
         uploadController, showOthersBeta, setBetaVisible, setSuggestionsVisible,
-        setActiveTerm, sourceResultTask, routeBetaVideos, setAttemptRecords,
+        setActiveTerm, sourceResultTask, routeBetaVideos, routeBetaLoading, routeBetaError, retryRouteBeta,
         setActiveAttemptId, setHasAttempt, setWorkspaceEntry, setWorkspaceSource,
-        profile, setWorkspaceBetaId, setBetaOrigin, go,
-        renderComments,
+        profile, setWorkspaceBetaId, go, following, toggleFollow, social, toggleSocial, renderComments,
       },
       betaDetailScreen: {
-        selectedBeta, betaOrigin, social, workspaceBetaId, toggleSocial,
+        selectedBeta, social, workspaceBetaId, toggleSocial,
         selectedGym, selectedRoute, setComputeVideo, renderComments,
       },
       libraryScreen: {
-        libraryTab, setLibraryTab, catalogGyms, myVideos,
+        libraryTab, setLibraryTab, catalogGyms, myVideos, calendarCatalog: catalog,
         catalogRoutes, setSelectedRoute, setSelectedGym, setActiveAttemptId,
         setHasAttempt, setWorkspaceEntry, setWorkspaceSource, go,
         libraryItems, openRoute, savedVideos: savedLibraryVideos, openSavedSample,

@@ -72,22 +72,31 @@ export function useVideoLibrary({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user.id, screen, followingOnly])
   useEffect(() => () => publicRequest.current?.abort(), [session?.user.id])
+  const [betaRequestVersion, setBetaRequestVersion] = useState(0)
+  const [betaRequest, setBetaRequest] = useState<{
+    routeId: string
+    loading: boolean
+    error: string
+  } | null>(null)
   useEffect(() => {
     if (!session || screen !== "workspace" || !routeId) return
     const controller = new AbortController()
+    setBetaRequest({ routeId, loading: true, error: "" })
     void api<{ items: UserVideo[] }>(
       `/videos?owned=false&route_id=${encodeURIComponent(routeId)}&share_as_beta=true&limit=100`,
       { signal: controller.signal },
     )
       .then((result) => {
-        if (!controller.signal.aborted)
-          dispatch({ type: "replace", list: "beta", videos: result.items })
+        if (controller.signal.aborted) return
+        dispatch({ type: "replace", list: "beta", videos: result.items })
+        setBetaRequest({ routeId, loading: false, error: "" })
       })
       .catch((error) => {
-        if (!controller.signal.aborted) onError(error.message)
+        if (!controller.signal.aborted)
+          setBetaRequest({ routeId, loading: false, error: (error as Error).message })
       })
     return () => controller.abort()
-  }, [session?.user.id, screen, routeId])
+  }, [session?.user.id, screen, routeId, betaRequestVersion])
 
   function syncVideo(video: UserVideo) {
     const enriched = {
@@ -102,11 +111,15 @@ export function useVideoLibrary({
   return {
     myVideos: videos.owned,
     publicVideos: videos.public,
-    routeBetaVideos: videos.beta,
+    routeBetaVideos: videos.beta.filter(video => video.route_id === routeId),
+    routeBetaLoading: betaRequest?.routeId !== routeId || betaRequest.loading,
+    routeBetaError: betaRequest?.routeId === routeId ? betaRequest.error : "",
+    retryRouteBeta: () => setBetaRequestVersion(version => version + 1),
     syncVideo,
     removeVideo: (id: string) => dispatch({ type: "remove", id }),
     resetVideos: () => {
       publicRequest.current?.abort()
+      setBetaRequest(null)
       setPublicHasMore(false)
       setPublicError("")
       setPublicLoading(false)

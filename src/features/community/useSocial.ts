@@ -14,12 +14,10 @@ type Options = {
   onOpenShared: (videoId: string, video: UserVideo | null) => void
 }
 
-const emptySummary: SocialSummary = { like_count: 0, comment_count: 0, share_count: 0, liked: false, saved: false }
-
 /**
  * B: persistent Community interactions for the signed-in account - video likes
  * and saves, want-to-try routes, like/comment/share counts, sharing and the
- * danmaku preference. Bundled samples are examples and cannot be liked or saved.
+ * danmaku preference for uploads and registered samples.
  */
 export function useSocial({ session, authEpoch, flash, onExpired, visibleVideos, onOpenShared }: Options) {
   const [social, setSocial] = useState<Record<string, SocialSummary>>({})
@@ -27,6 +25,8 @@ export function useSocial({ session, authEpoch, flash, onExpired, visibleVideos,
   const [wantedRoutes, setWantedRoutes] = useState<string[]>([])
   // N2.7: accounts this user follows. Following never unlocks private content.
   const [following, setFollowing] = useState<string[]>([])
+  const counts = useRef<Record<string, Partial<Pick<SocialSummary, "comment_count" | "share_count">>>>({})
+  const savedRequest = useRef(0)
   const requested = useRef(new Set<string>())
   const pending = useRef(new Set<string>())
   // Danmaku preference is per browser; off by default for people who prefer reduced motion.
@@ -46,14 +46,15 @@ export function useSocial({ session, authEpoch, flash, onExpired, visibleVideos,
 
   const reset = () => {
     setSocial({}); setSavedVideos([]); setWantedRoutes([]); setFollowing([])
-    requested.current = new Set(); pending.current = new Set()
+    counts.current = {}; requested.current = new Set(); pending.current = new Set()
   }
 
   const refreshSaved = async () => {
     const epoch = authEpoch.current
+    const request = ++savedRequest.current
     try {
       const result = await socialApi.savedVideos()
-      if (epoch === authEpoch.current) setSavedVideos(result.items)
+      if (epoch === authEpoch.current && request === savedRequest.current) setSavedVideos(result.items)
     } catch (error) {
       if (epoch === authEpoch.current && !(error instanceof ApiError && error.status === 401)) flash((error as Error).message)
     }
@@ -79,11 +80,18 @@ export function useSocial({ session, authEpoch, flash, onExpired, visibleVideos,
     if (!session || !idsKey) return
     const missing = idsKey.split(",").filter(id => isSocialVideoId(id) && !requested.current.has(id))
     if (!missing.length) return
-    missing.forEach(id => requested.current.add(id))
+    const requests = requested.current
+    missing.forEach(id => requests.add(id))
     const epoch = authEpoch.current
     socialApi.summaries(missing)
-      .then(items => { if (epoch === authEpoch.current) setSocial(current => ({ ...items, ...current })) })
-      .catch(() => missing.forEach(id => requested.current.delete(id)))
+      .then(items => {
+        if (epoch !== authEpoch.current) return
+        setSocial(current => ({
+          ...Object.fromEntries(Object.entries(items).map(([id, summary]) => [id, { ...summary, ...counts.current[id] }])),
+          ...current,
+        }))
+      })
+      .catch(() => missing.forEach(id => requests.delete(id)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user.id, idsKey])
 
@@ -107,29 +115,50 @@ export function useSocial({ session, authEpoch, flash, onExpired, visibleVideos,
     if (!isSocialVideoId(videoId)) return
     if (!session) { onExpired(); return }
     const key = `${field}:${videoId}`
-    if (pending.current.has(key)) return
-    pending.current.add(key)
+    const operations = pending.current
+    if (operations.has(key)) return
+    operations.add(key)
     const epoch = authEpoch.current
-    const before = social[videoId] ?? emptySummary
-    const next = !before[field]
-    setSocial(current => {
-      const base = current[videoId] ?? emptySummary
-      return { ...current, [videoId]: { ...base, [field]: next, like_count: field === "liked" ? Math.max(0, base.like_count + (next ? 1 : -1)) : base.like_count } }
-    })
+    let before = social[videoId]
+    let changed = false
     try {
+      if (!before) before = (await socialApi.summaries([videoId]))[videoId]
+      if (epoch !== authEpoch.current) return
+      if (!before) throw new Error("This video is no longer available.")
+      const baseline = before
+      const next = !baseline[field]
+      changed = true
+      setSocial(current => {
+        const base = current[videoId] ?? { ...baseline, ...counts.current[videoId] }
+        return { ...current, [videoId]: {
+          ...base,
+          [field]: next,
+          like_count: field === "liked" ? Math.max(0, base.like_count + (next ? 1 : -1)) : base.like_count,
+        } }
+      })
       if (field === "liked") {
         const result = await socialApi.setLiked(videoId, next, session.csrf_token)
-        if (epoch === authEpoch.current) setSocial(current => ({ ...current, [videoId]: { ...(current[videoId] ?? before), liked: result.liked, like_count: result.like_count } }))
+        if (epoch === authEpoch.current) setSocial(current => ({
+          ...current, [videoId]: { ...(current[videoId] ?? baseline), ...result },
+        }))
       } else {
         await socialApi.setSaved(videoId, next, session.csrf_token)
         if (epoch === authEpoch.current) { void refreshSaved(); flash(next ? "Saved to My Library" : "Removed from saved") }
       }
     } catch (error) {
       if (epoch !== authEpoch.current) return
-      setSocial(current => ({ ...current, [videoId]: { ...(current[videoId] ?? before), [field]: before[field], like_count: field === "liked" ? before.like_count : (current[videoId] ?? before).like_count } }))
+      const baseline = before
+      if (changed && baseline) setSocial(current => {
+        const base = current[videoId] ?? baseline
+        return { ...current, [videoId]: {
+          ...base,
+          [field]: baseline[field],
+          like_count: field === "liked" ? baseline.like_count : base.like_count,
+        } }
+      })
       failed(error)
     } finally {
-      pending.current.delete(key)
+      operations.delete(key)
     }
   }
 
@@ -173,8 +202,13 @@ export function useSocial({ session, authEpoch, flash, onExpired, visibleVideos,
     }
   }
 
-  const updateCommentCount = (videoId: string, total: number) =>
-    setSocial(current => ({ ...current, [videoId]: { ...(current[videoId] ?? emptySummary), comment_count: total } }))
+  const updateCount = (videoId: string, field: "comment_count" | "share_count", value: number) => {
+    counts.current[videoId] = { ...counts.current[videoId], [field]: value }
+    setSocial(current => current[videoId]
+      ? { ...current, [videoId]: { ...current[videoId], [field]: value } }
+      : current)
+  }
+  const updateCommentCount = (videoId: string, total: number) => updateCount(videoId, "comment_count", total)
 
   const shareVideo = async (video: { id: string; title: string }) => {
     const url = videoShareUrl(video.id)
@@ -185,7 +219,7 @@ export function useSocial({ session, authEpoch, flash, onExpired, visibleVideos,
       const epoch = authEpoch.current
       try {
         const counted = await socialApi.share(video.id, session.csrf_token)
-        if (epoch === authEpoch.current) setSocial(current => ({ ...current, [video.id]: { ...(current[video.id] ?? emptySummary), share_count: counted.share_count } }))
+        if (epoch === authEpoch.current) updateCount(video.id, "share_count", counted.share_count)
       } catch { /* the link was still shared; only the counter missed */ }
     }
   }
@@ -197,6 +231,7 @@ export function useSocial({ session, authEpoch, flash, onExpired, visibleVideos,
 
   /** After the owner deletes a video, drop it from saved and counts. */
   const forgetVideo = (videoId: string) => {
+    delete counts.current[videoId]
     setSavedVideos(items => items.filter(video => video.id !== videoId))
     setSocial(items => { const next = { ...items }; delete next[videoId]; return next })
   }

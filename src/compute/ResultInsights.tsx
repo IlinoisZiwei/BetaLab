@@ -6,26 +6,47 @@ import { seekToMoment } from './seek'
 export function ResultInsights({ task, csrf }: { task: Task | null; csrf?: string }) {
   const result = task?.state === 'succeeded' ? task.result : undefined
   const groups = result ? classifyResult(result) : null
-  const player = useRef<HTMLVideoElement>(null)
+  const diagnosticPlayer = useRef<HTMLVideoElement>(null)
+  const originalPlayer = useRef<HTMLVideoElement>(null)
   const pending = useRef<AbortController | null>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  useEffect(() => { pending.current?.abort(); setMessage(''); setError(''); return () => pending.current?.abort() }, [task?.id])
-  async function jump(seconds: number) {
-    if (!player.current || !result) return
-    pending.current?.abort(); const controller = new AbortController(); pending.current = controller; setError('')
+  useEffect(() => {
+    setMessage('')
+    setError('')
+    return () => pending.current?.abort()
+  }, [task?.id, result?.source_video_id])
+
+  async function jump(seconds: number, media: 'diagnostic' | 'original') {
+    const player = media === 'original' ? originalPlayer.current : diagnosticPlayer.current
+    if (!player || !result) return
+    pending.current?.abort()
+    const controller = new AbortController()
+    pending.current = controller
+    setError('')
+    setMessage('Loading video moment…')
     try {
-      const reached = await seekToMoment(player.current, seconds, (result.frame_count - 1) / result.fps, controller.signal)
-      if (!controller.signal.aborted) setMessage(`Diagnostic preview paused at ${reached.toFixed(2)}s`)
-    } catch (e) { if (!controller.signal.aborted) setError((e as Error).message) }
+      const reached = await seekToMoment(player, seconds, (result.frame_count - 1) / result.fps, controller.signal)
+      if (controller.signal.aborted) return
+      setMessage(`${media === 'original' ? 'Original video' : 'Diagnostic preview'} paused at ${reached.toFixed(2)}s`)
+      player.scrollIntoView({ block: 'nearest' })
+    } catch (e) {
+      if (controller.signal.aborted) return
+      setMessage('')
+      setError((e as Error).message)
+    }
   }
   const inputOnly = result?.algorithm_version === 'video-inputs-v1'
   const playable = !!result && !result.is_mock && !!result.artifacts.video
+  const originalUrl = result ? '/api/videos/' + encodeURIComponent(result.source_video_id) + '/content' : undefined
+  const hasOriginalMoments = !!groups && (groups.insufficient.length > 0 || groups.techniques.length > 0)
   return <section className="result-insights" aria-label="Result categories">
     {result && <>
       <p className="compute-warning">{inputOnly ? 'Input preparation complete — review required' : result.is_mock ? 'Mock result' : 'Diagnostic preview'} · Baseline: {result.baseline_status}. This is not a verified climbing recommendation.</p>
-      <a href={'/api/videos/' + result.source_video_id + '/content'} target="_blank" rel="noreferrer">Open original video</a>
-      {playable && <video key={task!.id} ref={player} controls preload="metadata" aria-label={inputOnly ? 'Input reference video' : task!.kind === 'analyze' ? 'Source analysis video' : 'Personal skeleton video'}
+      <a href={originalUrl} target="_blank" rel="noreferrer">Open original video</a>
+      {hasOriginalMoments && <video key={originalUrl} ref={originalPlayer} src={originalUrl} controls playsInline
+        preload="none" aria-label="Original video for suggestion timestamps" />}
+      {playable && <video key={task!.id} ref={diagnosticPlayer} controls playsInline preload="metadata" aria-label={inputOnly ? 'Input reference video' : task!.kind === 'analyze' ? 'Source analysis video' : 'Personal skeleton video'}
         src={'/api/tasks/' + task!.id + '/artifacts/' + (result.artifacts.display_video ? 'display_video' : 'video')} onError={() => setError('Video unavailable. Check source access or reopen the result.')} />}
       <details><summary>Result provenance and quality</summary><p>Source recording: {result.source_video_id}</p><p>Algorithm: {result.algorithm_version}</p>
         <p>Source analysis version: {result.source_analysis_version}</p><p>Checks performed: {result.quality.check_scope}</p>
@@ -41,12 +62,12 @@ export function ResultInsights({ task, csrf }: { task: Task | null; csrf?: strin
       {groups?.diagnostics.map(moment => <article className="result-issue" key={moment.id}>
         <strong>{moment.kind === 'contact_gap' ? 'Contact mismatch' : 'Unconfirmed evidence'} · {moment.title}</strong>
         <p>{moment.explanation}</p>{moment.gap_cm != null && <p>Reported gap: {moment.gap_cm.toFixed(2)} cm</p>}
-        <button type="button" disabled={!playable} data-moment={moment.id} onClick={() => void jump(moment.at_seconds)}>View moment · {moment.at_seconds.toFixed(2)}s</button>
+        <button type="button" disabled={!playable} data-moment={moment.id} onClick={() => void jump(moment.at_seconds, 'diagnostic')}>View moment · {moment.at_seconds.toFixed(2)}s</button>
       </article>)}
       {groups?.insufficient.map((suggestion, index) => <article className="result-issue" key={index}><strong>Insufficient evidence</strong>
         <p>{suggestion.observed_movement}</p><p>{suggestion.explanation}</p><p>No technique recommendation is supported.</p>
         {/* Suggestion timestamps belong to their source video, not an arbitrary task artifact. */}
-        <a href={'/api/videos/' + suggestion.video_id + '/content#t=' + suggestion.at_seconds} target="_blank" rel="noreferrer">View original moment · {suggestion.at_seconds.toFixed(2)}s</a>
+        <button type="button" onClick={() => void jump(suggestion.at_seconds, 'original')}>View original moment · {suggestion.at_seconds.toFixed(2)}s</button>
       </article>)}
       {!!groups?.invalidEntries && <p role="status">Some entries were withheld because their source or time information is inconsistent.</p>}
     </section>
@@ -55,7 +76,7 @@ export function ResultInsights({ task, csrf }: { task: Task | null; csrf?: strin
       {!!groups?.pendingCandidates && <p>Uncompared candidates were not promoted to technique results.</p>}
       {groups?.techniques.map((s, index) => <article className="result-issue" key={index}><strong>Model comparison result · {s.technique}</strong>
         <p>{s.observed_movement}</p><p>{s.explanation}</p><p>A model candidate, not verified climbing advice.</p>
-        <a href={'/api/videos/' + s.video_id + '/content#t=' + s.at_seconds} target="_blank" rel="noreferrer">View original moment · {s.at_seconds.toFixed(2)}s</a>
+        <button type="button" onClick={() => void jump(s.at_seconds, 'original')}>View original moment · {s.at_seconds.toFixed(2)}s</button>
       </article>)}
     </section>
     <details className="result-examples"><summary>Example suggestions · illustration only</summary>

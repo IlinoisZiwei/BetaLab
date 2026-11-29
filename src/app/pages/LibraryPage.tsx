@@ -234,7 +234,9 @@ export function LibraryPage({
               key={item.id}
               onClick={() => {
                 if (item.target === "route") {
-                  openRoute(routes.find((route) => route.id === item.id))
+                  const route = catalogRoutes.find((route) => route.id === item.id) ??
+                    routes.find((route) => route.id === item.id)
+                  if (route) openRoute(route)
                 } else if (item.target === "video") {
                   const video = myVideos.find((entry) => entry.id === item.id)
                   const route =

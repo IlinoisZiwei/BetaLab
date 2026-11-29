@@ -94,3 +94,119 @@ html, body { overscroll-behavior-x: none; }
 /* touch-action only combines with ancestors up to the nearest scroll container,
    so every vertical scroller inside the app repeats it (.phone-content has it already). */
 .community-tiktok-scroll, .comment-sheet, .community-tiktok-description.is-expanded { touch-action: pan-y; overscroll-behavior-x: none; }
+
+.community-route-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #ffffff66;
+  border-radius: 8px;
+  background: #151e2acc;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.community-route-link:hover { background: #29384b; }
+.beta-icon-actions button { width: auto; min-width: 36px; gap: 3px; }
+.beta-icon-actions button .action-count { font-size: 12px; }
+
+/* Keep the video and route visible above the short-video action dock. */
+.community-tiktok-slide {
+  --viewer-dock-height: calc(62px + env(safe-area-inset-bottom));
+}
+.community-tiktok-slide .community-tiktok-caption {
+  right: 16px;
+  bottom: calc(var(--viewer-dock-height) + 46px);
+  gap: 9px;
+}
+.community-tiktok-slide .community-video-scrubber {
+  bottom: calc(var(--viewer-dock-height) + 5px);
+  background: #080b1070;
+}
+.community-tiktok-slide .community-tiktok-actions {
+  inset: auto 0 0;
+  box-sizing: border-box;
+  min-height: var(--viewer-dock-height);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, minmax(43px, auto));
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+  background: #0e1622f7;
+  border-top: 1px solid #ffffff26;
+}
+.community-tiktok-slide .community-tiktok-actions button {
+  width: auto;
+  min-height: 44px;
+  flex-direction: row;
+  padding: 0 5px;
+}
+.community-tiktok-slide .community-tiktok-actions svg { width: 22px; height: 22px; flex: none; }
+.community-tiktok-slide .community-tiktok-actions .community-comment-trigger {
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 0 12px;
+  border: 1px solid #ffffff24;
+  border-radius: 999px;
+  background: #ffffff12;
+  color: #dce7f1;
+  font-size: 12px;
+}
+.community-comment-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.community-tiktok-slide .community-tiktok-actions button[aria-pressed="true"] svg {
+  fill: #f7af82;
+  stroke: #f7af82;
+}
+.community-video-tools { display: flex; gap: 7px; }
+.community-tiktok-top .community-video-tools button { display: grid; place-items: center; position: relative; }
+.community-video-tools svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.community-video-tools .action-count { position: absolute; bottom: 1px; right: 3px; font-size: 9px; line-height: 1; text-shadow: 0 1px 3px #000; }
+.community-video-tools button.is-on { background: #e8f2fb; color: #213d56; text-shadow: none; }
+.community-tiktok-author .author-link strong { overflow-wrap: anywhere; }
+.community-tiktok-author .follow-button { padding: 6px 13px; border-color: #f4b08a; background: #f4b08a; color: #291a13; text-shadow: none; }
+.community-tiktok-author .follow-button.is-following { background: #121e2acc; border-color: #ffffff80; color: #fff; }
+.community-route-link small { display: block; margin-top: 2px; color: #c1d3e2; font-size: 11px; }
+
+.phone .beta-list-simple .beta-video-card {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+.beta-card-main {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: start;
+  gap: 13px;
+  width: 100%;
+  padding: 14px;
+  text-align: left;
+}
+.beta-card-thumbnail .real-media-video-thumbnail {
+  display: block;
+  width: 84px;
+  height: 100px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: #ddeaf3;
+}
+.beta-card-main:focus-visible { outline: 2px solid #315fce; outline-offset: -2px; }
+.beta-card-details .beta-card-difference { white-space: normal; }
+.beta-card-actions {
+  justify-content: flex-end;
+  margin: 0 14px;
+  padding: 6px 0;
+  border-top: 1px solid #7295af35;
+}
+.beta-card-actions button { min-width: 44px; min-height: 40px; width: auto; height: auto; font-variant-numeric: tabular-nums; }
+.beta-card-actions .comments-action[aria-expanded="true"] { color: #315fce; }
+.beta-card-comments { padding: 0 14px 8px; }
+.beta-card-comments .comment-section { margin-top: 0; }
+.phone .beta-list-simple .beta-video-card { cursor: default; }
+.beta-card-main { cursor: pointer; }
+.beta-climber-follow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #526b80; }
+.beta-climber-follow .btn { min-height: 34px; padding: 4px 12px; font-size: 12px; }

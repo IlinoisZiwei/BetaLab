@@ -15,9 +15,7 @@ export function CommunityPage({
   setCommunityGradeFilter,
   catalogRoutes,
   communityResults,
-  setCommunityVideoId,
-  setExpandedCommunityDescription,
-  go,
+  openFeedVideo,
   communityVideos,
   publicHasMore,
   publicLoading,
@@ -109,11 +107,7 @@ export function CommunityPage({
             <button
               type="button"
               className="community-feed-card"
-              onClick={() => {
-                setCommunityVideoId(video.id)
-                setExpandedCommunityDescription(null)
-                go("communityVideo")
-              }}
+              onClick={() => openFeedVideo(video.id)}
             >
               <span className="community-feed-thumbnail">
                 <VideoThumbnail
@@ -127,16 +121,7 @@ export function CommunityPage({
               <span className="community-feed-card-body">
                 <strong>{video.title}</strong>
                 <span className="community-feed-meta">
-                  {video.is_preset_beta
-                    ? `${video.display_name} · Public · Preset Beta`
-                    : video.is_preset_sample
-                      ? "Public · Preset sample"
-                      : video.display_name ||
-                        video.username ||
-                        "Community member"}
-                  {route
-                    ? ` · ${route.gym} · ${route.name} · ${route.grade}`
-                    : ""}
+                  {route ? `${route.gym} · ${route.name} · ${route.grade}` : author}
                 </span>
               </span>
             </button>

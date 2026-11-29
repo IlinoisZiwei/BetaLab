@@ -26,6 +26,9 @@ export function CommunityCompute({ session, source, closeSource, library, openLi
   const [noteCursor, setNoteCursor] = useState<string | null>(null)
   const [selected, setSelected] = useState<Task | null>(null)
   const [showNotes, setShowNotes] = useState(false)
+  const [notesLoading, setNotesLoading] = useState(true)
+  const [notesError, setNotesError] = useState('')
+  const [pollVersion, setPollVersion] = useState(0)
   const [reference, setReference] = useState<Source | null>(null)
   const [sourceError, setSourceError] = useState('')
   const [error, setError] = useState('')
@@ -54,10 +57,19 @@ export function CommunityCompute({ session, source, closeSource, library, openLi
           }
           return { items, next_cursor: cursor, unread_count }
         }
-        const [jobs, notifications] = await Promise.all([pages<Task>('tasks'), pages<Note>('notifications')])
+        const [jobs, notifications] = await Promise.allSettled([pages<Task>('tasks'), pages<Note>('notifications')])
         if (controller.signal.aborted) return
-        setTasks(jobs.items); setTaskCursor(jobs.next_cursor)
-        setNotes(notifications.items); setNoteCursor(notifications.next_cursor); setUnread(notifications.unread_count)
+        if (jobs.status === 'fulfilled') {
+          setTasks(jobs.value.items)
+          setTaskCursor(jobs.value.next_cursor)
+        } else setError((jobs.reason as Error).message)
+        setNotesLoading(false)
+        if (notifications.status === 'fulfilled') {
+          setNotes(notifications.value.items)
+          setNoteCursor(notifications.value.next_cursor)
+          setUnread(notifications.value.unread_count)
+          setNotesError('')
+        } else setNotesError((notifications.reason as Error).message)
         if (selectedId.current) {
           const id = selectedId.current
           try {
@@ -72,7 +84,7 @@ export function CommunityCompute({ session, source, closeSource, library, openLi
     }
     void poll()
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [session.user.id])
+  }, [session.user.id, pollVersion])
 
   useEffect(() => {
     setReference(null); setDemo(null); setSourceError('')
@@ -175,13 +187,25 @@ export function CommunityCompute({ session, source, closeSource, library, openLi
       <button className="btn btn-outline" disabled={busy} onClick={closeSource}>Close</button>
     </section></div>}
     {showNotes && <div className="modal-backdrop"><section className="modal compute-modal" role="dialog" aria-modal="true" aria-label="Task notifications"><h2>Notifications</h2>
-      {!notes.length && <p>No notifications yet.</p>}
+      {notesLoading && <p role="status">Loading notifications…</p>}
+      {notesError && <div role="alert">
+        <p>Could not load notifications. {notesError}</p>
+        <button type="button" onClick={() => {
+          setNotesLoading(true)
+          setNotesError('')
+          setPollVersion(version => version + 1)
+        }}>Retry</button>
+      </div>}
+      {error && <p role="alert">{error}</p>}
+      {!notesLoading && !notesError && !notes.length && <p>No notifications yet.</p>}
       {notes.map(note => <button className="compute-row" disabled={busy} key={note.id} onClick={() => void action(async () => {
         await api('/notifications/' + note.id + '/read', { method: 'PATCH', csrf: session.csrf_token })
         if (!alive.current) return
-        setNotes(old => old.map(n => n.id === note.id ? { ...n, read_at: new Date().toISOString() } : n)); setUnread(n => Math.max(0, n - (note.read_at ? 0 : 1))); setShowNotes(false)
+        setNotes(old => old.map(n => n.id === note.id ? { ...n, read_at: new Date().toISOString() } : n))
+        setUnread(n => Math.max(0, n - (note.read_at ? 0 : 1)))
         await openTask(note.task_id)
-      })}>{note.read_at ? 'Read' : 'Unread'} · {note.event === 'task_succeeded' ? 'Task completed' : 'Task failed'}</button>)}
+        if (alive.current) setShowNotes(false)
+      })}>{note.read_at ? 'Read' : 'Unread'} · {note.event === 'task_succeeded' ? 'Task completed' : 'Task failed'}{note.is_mock && ' · Mock'}</button>)}
       {noteCursor && <button disabled={busy} onClick={() => void action(() => more('notifications'))}>Older notifications</button>}
       <button onClick={() => setShowNotes(false)}>Close</button>
     </section></div>}

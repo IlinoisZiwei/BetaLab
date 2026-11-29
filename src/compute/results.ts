@@ -1,7 +1,7 @@
 /** Presentation-only classification of the existing C result contract.
  * No inference, optimization or conversion of examples into observations.
  */
-export type Note = { id: string; task_id: string; event: string; read_at: string | null }
+export type Note = { id: string; task_id: string; event: string; read_at: string | null; is_mock?: boolean }
 export type Body = { height_cm: number; arm_span_cm: number; provenance: string }
 export type Moment = { id: string; kind: string; frame: number; end_frame: number; at_seconds: number;
   title: string; explanation: string; limb: string; media: string; gap_cm?: number | null }

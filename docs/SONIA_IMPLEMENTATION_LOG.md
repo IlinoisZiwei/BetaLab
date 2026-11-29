@@ -159,6 +159,14 @@ PR #2 增加移动端手势修复、可见性矩阵、手机浏览器检查、De
 - My Attempts 在缩略图上直接显示 Public／Private badge，并提供 `Change visibility` 快捷入口，直接打开现有 Edit video 表单切换。
 - 验证通过：23 项 Social API、16 项前端／构建测试、TypeScript、生产构建及完整 Chromium 手机／桌面社交流程。Attempts 浏览器用例的新增断言已写入，但当前机器缺少该用例要求的 `BETA_TRANSLATOR_ROOT` 科学夹具，因此未将它记为通过。
 
+### 11 月 29 日 · Community 路线入口与 B 部分
+
+- Community 短视频可直接打开对应路线。路线详情提供 Watch Community Beta 与 Want to Try。
+- 上传视频和预置 Beta 复用同一视频 ID、点赞／收藏操作和评论接口；只在 Community Beta 展示允许公开且选择 Share as beta 的上传。
+- B1.4 增加独立通知与结果 fixture。B4.2 将诊断时间点与原视频建议分别定位到对应播放器。B4.3 补目录分页、路线 Beta 与任务通知的加载和失败重试，并扩充手机浏览器回归用例。
+- Chromium 连到模拟 API，已走通短视频跳转路线、路线 Beta 加载重试、通知失败重试和双向点赞／收藏／评论。生产构建、TypeScript 和 10 项前端回归通过。
+- B5.1 补演示机器交接步骤。B4.1 的真实技巧建议仍依赖 C。实际隧道、非作者复现及 B5.3 的实体设备与多人演练仍待团队验收。
+
 ## 4. 当前状态
 
 | 任务 | 当前状态 | 仍需完成 |
@@ -175,8 +183,7 @@ PR #2 增加移动端手势修复、可见性矩阵、手机浏览器检查、De
 
 ### 可由 Sonia 独立继续
 
-- 为通知和结果补齐独立 mock fixtures，覆盖 loading／empty／success／failure，并明确标注模拟来源（B1.4）。
-- 完善 suggestion 时间链接边界：重复点击、媒体未加载、时间超出视频长度（B4.2）。
+- 联合 C 验收真实算法返回的 suggestion 时间点和原视频对应关系（B4.2）。
 - 把现有社交持久化数据接入授权的公开点赞／收藏列表；My Page 四项本人统计已完成。
 - 在实际手机和桌面浏览器逐项执行 Community、评论、作者页和手势检查，并记录设备与结果。
 - 由非作者按 README 独立执行备份／验证／恢复，补充复现记录。

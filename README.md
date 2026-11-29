@@ -164,7 +164,7 @@ For LAN testing, bind Vite to `0.0.0.0`, add the exact LAN origin to `APP_ORIGIN
 ## 5. Product workflows
 
 - **Upload:** choose a route → Add my video → title and Private/Public → upload. Saving and analysis submission are separate operations: an analysis failure does not delete the video. Refresh can recover the task or offer Start analysis if submission never reached the server. Retry creates a new attempt.
-- **Community:** public user videos are browsable by signed-in users. Community Beta filters public videos with `share_as_beta=true`; that opt-in exposes uploader measurements for comparison. Bundled samples remain examples, not uploaded records.
+- **Community:** open a public video, then select its route chip to see the wall, mark the route Want to Try, or open Watch Community Beta. The same video keeps its likes, comments, and saved state in both places. Community Beta lists public uploads with `share_as_beta=true` and designated preset beta clips. Opting in exposes the uploader measurements for comparison.
 My Page contains the My Library collections, including the My Skeletons tab. The notification bell opens task notifications; Community generation opens the selected skeleton task automatically. Background polling does not add a toolbar to the home layout.
 
 - **Personal skeleton:** open an actual Community video → Generate beta → retrieve its source analysis → enter height and arm span → submit → My Library / My skeletons → notification or saved result. Requests bind to the actual video and analysis version, never a substitute from the same route. Currently only the supported Trial2 analysis can seed this diagnostic flow.
@@ -335,6 +335,17 @@ Browser tests resolve Node from PATH by default; set `BETALAB_NODE` to an absolu
 | `test_social_browser.py` | `BETALAB_SOCIAL_BROWSER=1` (no recordings needed; touch gestures, samples, failure states, account switching; `BETALAB_CHROME` may point at a Chrome binary) |
 
 These suites also require their documented local recordings/reports and source environment; inspect their setup prerequisites before running in a fresh clone. Several browser tests deliberately import verified precomputed artifacts and do not rerun source fitting.
+
+### Mock notification and result fixtures
+
+Run the isolated mock executor with either terminal outcome. It writes JSON files to a local directory without using the database.
+
+```sh
+backend/.venv/bin/python -m backend.compute.mock docs/compute/examples/analysis-request.json --out /tmp/betalab-fixtures/success --outcome success
+backend/.venv/bin/python -m backend.compute.mock docs/compute/examples/analysis-request.json --out /tmp/betalab-fixtures/failure --outcome failure
+```
+
+Use `notifications-empty.json` for an empty inbox and `notifications-page.json` for the notification linked to the final task in `history.json`. The latter file also contains the queued and running snapshots. Delay the response to exercise loading, or return `api-error.json` with HTTP 503 to exercise retry. `result.json` contains the successful mock payload and is `null` for a failed task. Tasks, notifications, and results from these commands are marked as mock.
 
 ### Latest regression and historical algorithm evidence
 

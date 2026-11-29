@@ -1,7 +1,20 @@
-import { useState, useEffect, type RefObject } from "react"
+import { useState, useEffect, useRef, type RefObject } from "react"
 import { api, ApiError, type Session, type Gym, type Route } from "../../api"
 
 type Options = { session: Session | null; authEpoch: RefObject<number>; onExpired: () => void }
+
+async function loadAllRoutes(signal: AbortSignal) {
+  const limit = 100
+  const routes: Route[] = []
+  for (let offset = 0; ; offset += limit) {
+    const { items } = await api<{ items: Route[] }>(
+      `/routes?include_archived=true&limit=${limit}&offset=${offset}`,
+      { signal },
+    )
+    routes.push(...items)
+    if (items.length < limit) return routes
+  }
+}
 
 export function useCatalog({ session, authEpoch, onExpired }: Options) {
   const [catalog, setCatalog] = useState<{
@@ -10,28 +23,34 @@ export function useCatalog({ session, authEpoch, onExpired }: Options) {
   } | null>(null)
   const [catalogError, setCatalogError] = useState("")
   const [catalogLoading, setCatalogLoading] = useState(false)
+  const request = useRef<AbortController | null>(null)
   const loadCatalog = async () => {
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    const { signal } = controller
     const epoch = authEpoch.current
+    const current = () => !signal.aborted && epoch === authEpoch.current
     setCatalogLoading(true)
     setCatalogError("")
     try {
-      const [g, r] = await Promise.all([
-        api<{ items: Gym[] }>("/gyms"),
-        api<{ items: Route[] }>("/routes?include_archived=true&limit=100"),
+      const [g, routes] = await Promise.all([
+        api<{ items: Gym[] }>("/gyms", { signal }),
+        loadAllRoutes(signal),
       ])
-      if (epoch === authEpoch.current)
-        setCatalog({ gyms: g.items, routes: r.items })
+      if (current()) setCatalog({ gyms: g.items, routes })
     } catch (error) {
-      if (epoch !== authEpoch.current) return
+      if (!current()) return
       if (error instanceof ApiError && error.status === 401) {
         onExpired()
       } else setCatalogError((error as Error).message)
     } finally {
-      if (epoch === authEpoch.current) setCatalogLoading(false)
+      if (current()) setCatalogLoading(false)
     }
   }
   useEffect(() => {
     if (session) void loadCatalog()
+    return () => request.current?.abort()
   }, [session?.user.id])
   const catalogGyms =
     catalog?.gyms.map((g) => ({

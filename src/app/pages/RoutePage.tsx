@@ -1,6 +1,6 @@
 import { photoRoute } from "../../data/routePhotos"
 
-import { MediaImage, VideoThumbnail } from "../shared"
+import { AppButton, MediaImage, VideoThumbnail } from "../shared"
 import type { AppController } from "../useAppController"
 
 type Props = AppController["pages"]["routeScreen"]
@@ -10,6 +10,8 @@ export function RoutePage({
   selectedRoute,
   openWorkspace,
   routeAttempts,
+  wanted,
+  toggleWanted,
 }: Props) {
   return (
     <main className="screen with-header route-detail-page">
@@ -27,6 +29,19 @@ export function RoutePage({
           Highlighted holds are awaiting route confirmation.
         </p>
       )}
+      <div className="route-detail-actions">
+        <AppButton onClick={() => openWorkspace(selectedRoute.name, "community")}>
+          Watch Community Beta
+        </AppButton>
+        <button
+          className="btn btn-outline"
+          type="button"
+          aria-pressed={wanted}
+          onClick={() => void toggleWanted(selectedRoute.id)}
+        >
+          {wanted ? "Added to Want to Try" : "Want to Try"}
+        </button>
+      </div>
       <button
         className="add-attempt-card"
         type="button"

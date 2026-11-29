@@ -6,8 +6,6 @@ export type LibraryTab = "attempts" | "saved" | "wanted" | "skeletons"
 
 export type WorkspaceEntry = "attempt" | "upload" | "community"
 
-export type BetaOrigin = "community" | "workspace"
-
 export type AttemptRecord = {
   id: string
   routeId: string

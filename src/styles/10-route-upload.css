@@ -80,3 +80,6 @@
 .preview-status-row {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;color:#50748d;font-size:12px;}
 .preview-status-row .btn {font-size:12px;min-height:32px;padding:4px 0;}
 .preview-note {margin:4px 0!important;font-size:12px;line-height:1.45;}
+
+.route-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.route-detail-actions > button { flex: 1 1 auto; }

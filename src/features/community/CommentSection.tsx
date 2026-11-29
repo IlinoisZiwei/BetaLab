@@ -24,7 +24,7 @@ const name = (author: { display_name: string; username: string }) => author.disp
 /**
  * TikTok-style comments for an uploaded video: comment likes, one level of
  * replies (replying to a reply @-mentions its author) and timestamps that
- * jump the video. Bundled samples show a notice instead.
+ * jump the video when the player supports it.
  */
 export function CommentSection({ videoId, session, onSignIn, onCountChange, getCurrentTime, onSeek }: Props) {
   const [items, setItems] = useState<CommentItem[]>([])
@@ -72,6 +72,7 @@ export function CommentSection({ videoId, session, onSignIn, onCountChange, getC
     setExpanded(false); setActionError(""); setLoadError("")
     if (interactive && userId) void load(0)
     else request.current++
+    return () => { request.current++ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoId, userId])
 

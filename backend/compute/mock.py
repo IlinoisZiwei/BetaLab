@@ -77,8 +77,19 @@ def main():
         task = executor.advance(task.id, args.outcome)
         history.append(task.model_dump(mode='json'))
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out/'history.json').write_text(json.dumps(history, indent=2) + '\n')
-    (args.out/'notifications.json').write_text(json.dumps([n.model_dump() for n in executor.notifications.values()], indent=2) + '\n')
+    notifications = [note.model_dump(mode='json') for note in executor.notifications.values()]
+    empty_inbox = {'items': [], 'unread_count': 0, 'next_cursor': None}
+    inbox = {**empty_inbox, 'items': notifications, 'unread_count': len(notifications)}
+    fixtures = {
+        'history.json': history,
+        'notifications.json': notifications,
+        'notifications-empty.json': empty_inbox,
+        'notifications-page.json': inbox,
+        'result.json': history[-1]['result'],
+        'api-error.json': {'error': {'message': 'SIMULATION: the request failed. Please retry.'}},
+    }
+    for name, payload in fixtures.items():
+        (args.out / name).write_text(json.dumps(payload, indent=2) + '\n')
     print(f'MOCK ONLY: {task.state}; fixtures saved to {args.out}')
 
 if __name__ == '__main__':
