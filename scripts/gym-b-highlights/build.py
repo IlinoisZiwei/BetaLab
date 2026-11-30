@@ -77,6 +77,8 @@ def mask_for(image, color, cfg):
     added = np.zeros_like(keep)
     for box in cfg.get('add', []):
         added |= grabcut(image, box)
+    for x0, y0, x1, y1 in cfg.get('add_colour', []):   # tiny holds: colour pixels inside the box
+        added[y0:y1, x0:x1] = 255
     if cfg.get('add_filter'):   # keep only hold-coloured pixels of the GrabCut result
         allowed = np.zeros_like(keep)
         for lo, hi in cfg['add_filter']:
@@ -137,6 +139,20 @@ def fill_colour(image, mask):
     return cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
 
 
+def lab_filter(image, mask, rule):
+    """Keep only hold components whose colour (70th percentile in Lab) meets the rule,
+    e.g. to split bright red holds from maroon holds of a second red route."""
+    lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
+    count, labels = cv2.connectedComponents(mask, 8)
+    out = np.zeros_like(mask)
+    for i in range(1, count):
+        part = labels == i
+        L, a = (float(np.percentile(lab[..., k][part], 70)) for k in (0, 1))
+        if rule.get('min_L', 0) <= L <= rule.get('max_L', 255) and rule.get('min_a', 0) <= a <= rule.get('max_a', 255):
+            out[part] = 255
+    return out
+
+
 def compose(image, mask, color):
     if color not in ('black', 'white'):
         image = fill_colour(image, mask)
@@ -173,8 +189,11 @@ def main(only_photo=None):
                 continue
             merged = {**shared, **cfg, 'exclude': shared.get('exclude', []) + cfg.get('exclude', []),
                       'exclude_poly': shared.get('exclude_poly', []) + cfg.get('exclude_poly', [])}
-            mask = mask_for(image, color.split('-')[0], merged)
-            cv2.imwrite(str(out / f'{photo}_{color}.jpg'), compose(image, mask, color.split('-')[0]),
+            base = cfg.get('base', color.split('-')[0])
+            mask = mask_for(image, base, merged)
+            if cfg.get('lab'):
+                mask = lab_filter(image, mask, cfg['lab'])
+            cv2.imwrite(str(out / f'{photo}_{color}.jpg'), compose(image, mask, base),
                         [cv2.IMWRITE_JPEG_QUALITY, 88])
 
 
