@@ -131,6 +131,18 @@ class SocialBrowserTest(unittest.TestCase):
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
         page.wait_for_timeout(500)
 
+    @staticmethod
+    def settled_scroll(page, scroller, tries=30):
+        """scrollTop once it has stopped changing (smooth and snap scrolling are asynchronous)."""
+        last = scroller.evaluate('e => e.scrollTop')
+        for _ in range(tries):
+            page.wait_for_timeout(100)
+            current = scroller.evaluate('e => e.scrollTop')
+            if current == last:
+                return current
+            last = current
+        return last
+
     # -------------------------------------------------------------------- test
 
     def test_phone_and_desktop_gestures_failures_and_account_switch(self):
@@ -165,9 +177,11 @@ class SocialBrowserTest(unittest.TestCase):
             expect(slide.get_by_role('slider', name='Video timeline')).to_be_visible()
             expect(slide.get_by_role('slider', name='Video timeline')).to_be_enabled()
             scroller = page.locator('.community-tiktok-scroll')
-            before = scroller.evaluate('e => e.scrollTop')
+            # Swipe only once the viewer has positioned the opened video, and give the
+            # snap scroll time to finish before reading where it landed.
+            before = self.settled_scroll(page, scroller)
             self.swipe(page, cdp, 200, 600, 205, 200)
-            self.assertGreater(scroller.evaluate('e => e.scrollTop'), before + 200, 'vertical swipe changes video')
+            self.assertGreater(self.settled_scroll(page, scroller), before + 200, 'vertical swipe changes video')
             expect(page.locator('.author-page')).to_have_count(0)
             self.swipe(page, cdp, 200, 200, 205, 640)
             expect(slide).to_be_in_viewport(ratio=0.6)
@@ -319,7 +333,17 @@ class SocialBrowserTest(unittest.TestCase):
             desktop_page.get_by_role('button', name='My Calendar').click()
             month_heading = desktop_page.locator('.calendar-month-navigation h3')
             before_month = month_heading.inner_text()
-            calendar = desktop_page.get_by_label('Monthly activity').bounding_box()
+            # The month summary above the grid loads late and pushes it down, sometimes
+            # below the fold: scroll the grid into view and drag where it settles.
+            month_view = desktop_page.get_by_label('Monthly activity')
+            month_view.scroll_into_view_if_needed()
+            calendar = month_view.bounding_box()
+            for _ in range(20):
+                desktop_page.wait_for_timeout(100)
+                settled, calendar = calendar, month_view.bounding_box()
+                if settled == calendar:
+                    break
+                month_view.scroll_into_view_if_needed()
             next_month = desktop_page.get_by_role('button', name='Next month')
             go_forward = not next_month.is_disabled()
             start_x = calendar['x'] + (calendar['width'] * (.8 if go_forward else .2))

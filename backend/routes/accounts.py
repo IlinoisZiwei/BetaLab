@@ -137,9 +137,9 @@ def public_page(user_id: str, session=Depends(current_session)):
         identity['bio'] = user['bio']
         if owner or user['measurements_visible']:
             identity.update(height_cm=user['height_cm'], arm_span_cm=user['arm_span_cm'])
+        # Public videos are always on a public account's page; Library visibility only
+        # controls the collections below (likes, saves, skeletons). Decided by A and B (N1.2).
         videos = db.execute("SELECT id,title,route_id,created_at FROM user_videos WHERE owner_id=%s AND (%s OR visibility='public') ORDER BY created_at DESC", (target, owner)).fetchall()
-        if not owner and not user['library_visible']:
-            videos = []
         calendar = None
         if owner or user['calendar_visible']:
             calendar = db.execute("SELECT (v.created_at AT TIME ZONE 'UTC')::date AS day,g.name AS gym,count(*) AS attempts,count(DISTINCT v.route_id) AS routes FROM user_videos v JOIN routes r ON r.id=v.route_id JOIN gyms g ON g.id=r.gym_id WHERE v.owner_id=%s AND (%s OR v.visibility='public') GROUP BY day,g.name ORDER BY day", (target, owner)).fetchall()
@@ -148,11 +148,14 @@ def public_page(user_id: str, session=Depends(current_session)):
             skeletons = db.execute("SELECT t.id,t.created_at,t.is_mock FROM compute_tasks t JOIN user_videos v ON v.id=t.source_video_id JOIN compute_results r ON r.task_id=t.id WHERE t.owner_id=%s AND t.kind='generate' AND t.state='succeeded' AND (v.owner_id=t.owner_id OR v.visibility='public') AND (%s OR v.visibility='public') ORDER BY t.created_at DESC", (target,owner)).fetchall()
             for task in skeletons:
                 task['content_url'] = f"/api/users/{target}/skeletons/{task['id']}/video"
-        # B will populate likes/saves when persistent social collections are implemented.
+        from .social import collection_videos
+        likes = saves = None
+        if owner or (user['library_visible'] and user['likes_visible']):
+            likes = collection_videos(db, 'video_likes', target, session['id'])
+        if owner or (user['library_visible'] and user['saves_visible']):
+            saves = collection_videos(db, 'saved_videos', target, session['id'])
         return {'user': identity, 'videos': videos, 'calendar': calendar,
-                'likes': [] if owner or (user['library_visible'] and user['likes_visible']) else None,
-                'saves': [] if owner or (user['library_visible'] and user['saves_visible']) else None,
-                'skeletons': skeletons}
+                'likes': likes, 'saves': saves, 'skeletons': skeletons}
 
 
 @router.get('/api/users/{user_id}/skeletons/{task_id}/video')

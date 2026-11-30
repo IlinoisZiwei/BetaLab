@@ -109,7 +109,35 @@ The response is always the public view, even when you open your own page:
 }
 ```
 
-**Merged with A (N2.5):** this endpoint honors `account_visibility` and `library_visible`. A private profile returns username/ID, a private-account marker and no videos or profile statistics; a public profile with Library hidden returns no profile videos. This is the public preview even for its owner. Individually Public videos remain accessible in Community. Extended body/calendar/collection preferences use A’s `/users/{id}/page` endpoint; collection display and My Page social statistics still need integration. Follow-approval rules remain pending N1.2.
+**Visibility (N1.2, decided by A and B):** a private account returns only its username/ID, a private-account marker and no videos or statistics, unless you are the owner. On a public account, public videos always show; the Library setting never hides them. Library visibility only controls the extra sections served by `/users/{id}/page` (below). This endpoint stays the public preview even for its owner.
+
+### Shared sections: `GET /users/{id}/page`
+
+A owns this endpoint and B fills `likes` and `saves`. The author page loads it next to `/profile` and shows each section only when it is not `null`. A failed load hides the sections and keeps the videos.
+
+| Field | Shown to others when |
+|---|---|
+| `user.bio`, `display_name` | the account is public |
+| `user.height_cm`, `arm_span_cm` | `measurements_visible` |
+| `calendar` — `[{day, gym, attempts, routes}]`, public videos only | `calendar_visible` |
+| `likes`, `saves` — up to 50 videos, newest first | `library_visible` and `likes_visible` / `saves_visible` |
+| `skeletons` — `[{id, created_at, is_mock, content_url}]` | `library_visible` and `skeletons_visible` |
+
+The owner gets every section. Your own author page still shows only the public preview and links to My Page.
+
+Each `likes` and `saves` entry is a video row (as in `/profile`) plus `username`, `display_name` and `collected_at`. The list keeps only videos the viewer may open: public uploads, or the viewer's own. It never includes sample videos, and it never reveals someone else's private video, even if the owner liked or saved it while it was public.
+
+```json
+{
+  "user": {"id": "…", "username": "demo_nora", "account_visibility": "public", "display_name": "Nora (demo)",
+           "bio": "Corner problems and slab days.", "height_cm": 170, "arm_span_cm": 172},
+  "videos": [{"id": "b6c9…", "title": "Corner Study send (demo)", "route_id": "…", "created_at": "…"}],
+  "calendar": [{"day": "2026-11-20", "gym": "Movement Fishtown", "attempts": 1, "routes": 1}],
+  "likes": [{"id": "af4c…", "title": "Blue 7518 first try", "username": "sonia_demo", "collected_at": "…", "…": "…"}],
+  "saves": null,
+  "skeletons": []
+}
+```
 
 Frontend entry points:
 
@@ -118,11 +146,10 @@ Frontend entry points:
 - Left swipe stays "back", and vertical swipes still move between videos.
 - Sample videos have no author, so a swipe on one shows a short notice instead.
 
-## Proposed decisions for N1.2 (B items, pending team confirmation)
+## Decisions for N1.2 (confirmed by A and B)
 
-These are recommendations, not settled rules. The checklist row stays open until A and B agree.
-
-1. **Private accounts and follows.** Recommended: follow requests that need approval, using a `follows.status` of `pending` or `accepted`. A pending request shows as "Requested". Approval still never grants access to private videos; videos keep their own visibility. Rejected alternative: open follows on private accounts, because they would reveal that the account exists and is active.
-2. **Follower and following lists.** Recommended: show counts only for the demo. Show lists to the owner only. Public lists can wait until account visibility exists.
-3. **Following feed.** Implemented as an All / Following switch. Following is a server-filtered list of public uploads only; it excludes bundled presets and never grants access to private videos.
-4. **Self-view.** Your own author page shows the public view, with a link to My Library (implemented).
+1. **Private accounts and follows.** Following a private account needs the owner's approval (`follows.status` of `pending` or `accepted`; a pending request shows as "Requested"). Approval never grants access to private videos; each video keeps its own visibility. Open follows on private accounts were rejected because they would reveal that the account exists and is active. *The approval flow itself is not built yet.*
+2. **Follower and following lists.** Others see counts only. The lists themselves are visible to their owner only.
+3. **Following feed.** An All / Following switch. Following is a server-filtered list of public uploads only. It excludes bundled presets and never grants access to private videos.
+4. **Self-view.** Your own author page shows the public view, with a link to My Page.
+5. **Library visibility.** Public videos always show on a public account. Library visibility only controls the extra sections: liked, saved and skeletons.
