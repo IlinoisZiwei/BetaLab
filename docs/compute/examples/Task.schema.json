@@ -103,10 +103,24 @@
         "kind": {
           "enum": [
             "contact_gap",
-            "unconfirmed_contact"
+            "unconfirmed_contact",
+            "model_constraint"
           ],
           "title": "Kind",
           "type": "string"
+        },
+        "start_frame": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Frame"
         },
         "frame": {
           "minimum": 0,
@@ -124,14 +138,35 @@
           "type": "integer"
         },
         "limb": {
-          "enum": [
-            "left_hand",
-            "right_hand",
-            "left_foot",
-            "right_foot"
+          "anyOf": [
+            {
+              "enum": [
+                "left_hand",
+                "right_hand",
+                "left_foot",
+                "right_foot"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Limb",
-          "type": "string"
+          "default": null,
+          "title": "Limb"
+        },
+        "check_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check Id"
         },
         "title": {
           "title": "Title",
@@ -167,7 +202,6 @@
         "frame",
         "at_seconds",
         "end_frame",
-        "limb",
         "title",
         "explanation"
       ],

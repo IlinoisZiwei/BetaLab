@@ -53,17 +53,22 @@ export function ResultInsights({ task, csrf }: { task: Task | null; csrf?: strin
         <p>Source analysis version: {result.source_analysis_version}</p><p>Checks performed: {result.quality.check_scope}</p>
         {result.quality.warnings.map(w => <p key={w}>{w}</p>)}
         {!!result.artifacts.diagnostics && <p><a href={'/api/tasks/' + task!.id + '/artifacts/diagnostics'} target="_blank" rel="noreferrer">View computation checks</a></p>}
+        {!!result.artifacts.moments && <p><a href={'/api/tasks/' + task!.id + '/artifacts/moments'} target="_blank" rel="noreferrer">View diagnostic time points and source evidence</a></p>}
         {!!result.artifacts['body-profile'] && <p><a href={'/api/tasks/' + task!.id + '/artifacts/body-profile'} target="_blank" rel="noreferrer">View body proportions used</a></p>}
       </details>
     </>}
     {inputOnly && <InputReview key={task!.id} taskId={task!.id} csrf={csrf} />}
     {error && <p role="alert">{error}</p>}<p role="status" aria-live="polite">{message}</p>
-    <section aria-label="Diagnostic issues"><h3>Diagnostic issues</h3><p>Model checks and missing evidence, not technique recommendations. Time links target the diagnostic video above.</p>
+    <section aria-label="Diagnostic issues"><h3>Diagnostic issues</h3><p>Model checks and missing evidence, not technique recommendations or judgments of the original climber. Time links pause the diagnostic video above at a relevant frame.</p>
+      {!!result?.artifacts.moments && <p>Selected review moments from the saved calculation. Other issues may remain; an empty list does not mean validation passed. In comparison videos, the skeleton and original recording share the same timeline.</p>}
       {!result ? <p>No completed analysis is available yet. Start or retry analysis above, or check My Library.</p>
         : result.is_mock ? <p>This is a mock result. No real diagnostic issues are reported.</p>
         : !groups?.diagnostics.length && !groups?.insufficient.length ? <p>No diagnostic entries were returned. This does not mean the movement passed validation.</p> : null}
       {groups?.diagnostics.map(moment => <article className="result-issue" key={moment.id}>
-        <strong>{moment.kind === 'contact_gap' ? 'Contact mismatch' : 'Unconfirmed evidence'} · {moment.title}</strong>
+        <strong>{moment.kind === 'contact_gap' ? 'Contact mismatch' : moment.kind === 'model_constraint' ? 'Model check' : 'Unconfirmed evidence'} · {moment.title}</strong>
+        <p>{moment.limb ? moment.limb.replace(/_/g, ' ') : 'Whole model'} · {(moment.start_frame ?? moment.frame) === moment.end_frame
+          ? `${(moment.frame / result!.fps).toFixed(2)}s`
+          : `${((moment.start_frame ?? moment.frame) / result!.fps).toFixed(2)}–${(moment.end_frame / result!.fps).toFixed(2)}s`}</p>
         <p>{moment.explanation}</p>{moment.gap_cm != null && <p>Reported gap: {moment.gap_cm.toFixed(2)} cm</p>}
         <button type="button" disabled={!playable} data-moment={moment.id} onClick={() => void jump(moment.at_seconds, 'diagnostic')}>View moment · {moment.at_seconds.toFixed(2)}s</button>
       </article>)}

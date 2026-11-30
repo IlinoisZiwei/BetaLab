@@ -14,6 +14,7 @@ from .contracts import Result
 from .fit_trial2 import profile_for, fit as fit_trial2
 from .prepare_trial2 import write
 from .render_video import render
+from .prepared_moments import build_report
 
 
 def execute(job):
@@ -84,7 +85,9 @@ def execute(job):
         scene=json.loads((run/'scene.json').read_text()),
         source_provenance=result['provenance'],
         adapter_sha256={name:storage.digest(Path(__file__).with_name(name)) for name in
-                        ('prepared_job.py','prepared_trial2.py','live_cases.py','fit_trial2.py','calibration.py','render_video.py')}))
+                        ('prepared_job.py','prepared_trial2.py','prepared_moments.py','live_cases.py','fit_trial2.py','calibration.py','render_video.py')}))
+    report = build_report(output, spec['frames'], spec['fps'], request['video_id'])
+    write(output/'moments.json', report)
     artifacts = {}
     for path in output.iterdir():
         mime = {'.mp4':'video/mp4','.png':'image/png','.json':'application/json','.csv':'text/csv'}.get(path.suffix,'application/octet-stream')
@@ -98,7 +101,7 @@ def execute(job):
                      warnings=['New numerical trajectory; template body proportions and scene assumptions remain.',
                                'Process completion does not imply convergence or physical feasibility.']),
         baseline_status='failed' if result['specification_status']=='fail' else 'insufficient_evidence',
-        technique_status='not_requested')
+        technique_status='not_requested', moments=report['moments'])
     write(directory/'result.json', value.model_dump(mode='json'))
     progress('publishing', 'Validated video and diagnostics ready')
 

@@ -4,7 +4,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-A mobile-first climbing prototype built with React, TypeScript, Vite, FastAPI and PostgreSQL. This handbook describes the **implementation and local integration notes updated November 29, 2026**; this does not imply that the deployed site includes every feature. It replaces the separate phase reports and handoff guides; their originals remain in a local-only archive, excluded from Git commits and pushes.
+A mobile-first climbing prototype built with React, TypeScript, Vite, FastAPI and PostgreSQL. This handbook describes the **implementation and local integration notes updated November 30, 2026**; this does not imply that the deployed site includes every feature. It replaces the separate phase reports and handoff guides; their originals remain in a local-only archive, excluded from Git commits and pushes.
 
 ## Contents
 
@@ -521,7 +521,7 @@ The local Generate flow now calls **[CIS5810 Beta_Translator](https://github.com
 - Height scales template dimensions; arm span separately scales the upper arms, forearms and hand dimensions. Shoulder width plus both complete arms must equal the submitted arm span. Other proportions, mass and capability parameters remain assumptions, not a scan or calibrated personal strength.
 - The existing queue, singleton worker, idempotency, live source permissions, retries, notifications, private artifact hashes and media checks are reused. A prepared observation reference is explicitly `prepared:trialN`, not a fabricated completed analysis task. Case manifests do not authorize access: every request still checks the source video.
 - Every click on Generate starts a fresh task. Already completed results can be reopened from My Skeletons without recomputation; automatic result caching is not enabled. Pre-generated demos are independent of both operations.
-- A successful task means the computation/export finished. Nonconvergence and constraint failures remain diagnostic results, never a validated climbing recommendation. Physical validation is always false. Results include the newly computed video, trajectory, exact body profile, metrics, constraints, solver diagnostics and provenance.
+- A successful task means the computation/export finished. Nonconvergence and constraint failures remain diagnostic results, never a validated climbing recommendation. Physical validation is always false. Results include the newly computed video, trajectory, exact body profile, metrics, constraints, solver diagnostics, clickable diagnostic moments and provenance.
 
 ### Local startup
 
@@ -556,5 +556,30 @@ Regression evidence: 94 ordinary backend tests passed (43 environment-gated test
 `npm run check` runs TypeScript and the frontend/build regression tests. Backend tests: `BETALAB_TEST_DB=1 backend/.venv/bin/python -m unittest discover -s tests/compute -v`. Use a separate database from the running demo worker because its advisory lock is database-wide, even when test schemas differ.
 
 The opt-in `test_live_science.py` uses actual short CIS5810 solves to compare 165/168, 165/180 and 175/180 cm profiles, verifies upper-arm lengths in output joints and verifies changed trajectories. Run with `BETALAB_TEST_LIVE_SCIENCE=1`, `BETA_TRANSLATOR_ROOT`, and the scientific Python. These short tests are distinct from full-video browser acceptance. For a fresh full-video browser run, set `BETALAB_TEST_LIVE_BROWSER=1` and `BETALAB_LIVE_CASE_INDEX=0`, `1` or `2`, then run `test_live_browser.py` with the backend test environment. This starts a real new task and may take a long time. Local acceptance receipts, logs and screenshots are under `backend/compute/runs/live-check/`, outside Git.
+
+### Diagnostic moments and B4 handoff — November 30
+
+Open **My Page → My Skeletons → a completed computation → Diagnostic issues → View moment**. The player pauses at the recorded native-frame time; its stacked skeleton and original recording stay synchronized. The interval label shows the full affected span; the button selects a representative frame within it. Examples remain unlinked illustrations. Model diagnostics do not assess the original climber's technique, strength or fatigue.
+
+`prepared_moments.py` reads actual `trajectory.npz` contact gaps and `metrics.csv` failure flags from the pinned Beta_Translator `body_pipeline` / `body_report` exports. It selects up to eight largest wall-contact episodes (split when the assigned hold changes), plus the longest failing interval per model check. Contact links target the largest offset; other checks use their recorded severity metric or first failing frame. Free limbs and ground candidates are excluded from wall-contact gaps. The **0.1 cm** threshold belongs to the pinned full-body model; the historical Trial2 geometry preview's **5 cm** threshold and source diagnostics are unchanged. Nonconvergence, unknown constraints and unselected issues remain in the full reports, not fabricated time links.
+
+The result contract adds `model_constraint`, optional `start_frame`, `check_id`, and nullable `limb` for whole-model checks. All moments retain `frame`, `end_frame`, `at_seconds=frame/fps` and `media=video`. Only real full-model results can expose model-check moments; they never enter Technique results. `suggestions=[]` and `technique_status=not_requested` remain unchanged. The authenticated `moments` artifact records source video/version, timeline, input hashes, selection policy and extractor hash.
+
+New Generate tasks export these moments automatically. Existing prepared tasks can be updated explicitly with the scientific interpreter; this postprocessing does **not** rerun or relabel the solve:
+
+```sh
+/path/to/scientific/python -m backend.compute.refresh_moments TASK_ID [TASK_ID ...]
+```
+
+The command rechecks access and artifact integrity, preserves original media/trajectory/diagnostics/provenance byte-for-byte, retains the previous result manifest privately, and attaches an immutable report version in one database transaction. Repeating it with unchanged inputs has no further effect. Saved pre-generated demos and public Pages are unchanged.
+
+The three existing two-iteration results now each contain **14 selected moments**. All 42 links passed desktop and mobile-viewport browser checks, including unloaded metadata, repeated clicks, case changes and refresh/reopen (84 links across both viewport sizes). This is browser automation, not physical-phone acceptance. Five scientific postprocessing tests verify thresholds, native frames, hold changes, invalid evidence and actual saved arrays; 97 ordinary backend tests, 17 frontend/build tests, TypeScript and the production build passed. Local receipts/screenshots are in ignored `backend/compute/runs/moments-check/`.
+
+To reproduce: run `test_prepared_moments.py` with the scientific interpreter and `BETALAB_MOMENTS_SCIENCE=1`; add `BETALAB_MOMENTS_REAL=1` and `BETA_TRANSLATOR_ROOT` to check the three local results. `BETALAB_MOMENTS_BROWSER=1` enables `test_prepared_moments_browser.py` against the running local showcase; it never submits computation. Database mutation/access tests remain in the ordinary isolated-database suite.
+
+| Team item | Current delivery | Still deferred |
+| --- | --- | --- |
+| B4.2 timestamp navigation | Real saved diagnostic data → current UI → correct video/frame, verified for all three cases | Team/physical-device acceptance |
+| B4.1 result presentation | Examples, real model diagnostics, provenance and timestamp contracts connected | Real technique suggestions/comparison; not claimed complete |
 
 Arbitrary new uploads still require their own reviewed/calibrated inputs and a reconstruction adapter. True technique comparison, physical validity and cross-device human evaluation remain outside this integration. Shared product redesign and social/calendar changes belong with the team, not this algorithm patch.

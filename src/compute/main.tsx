@@ -6,6 +6,7 @@ import './review.css';
 import { api, type Session } from '../api';
 import type { Moment, Task, Note } from './results';
 const limbLabel: Record<string, string> = { left_hand: '左手', right_hand: '右手', left_foot: '左脚', right_foot: '右脚' };
+const describeLimb = (limb: Moment['limb']) => limb ? limbLabel[limb] || limb : '全身模型';
 function Review() {
   const [csrf, setCsrf] = useState('');
   const submit = (path: string, body: unknown) => api<Task>(path, {
@@ -87,7 +88,7 @@ function Review() {
     pendingSeek.current?.abort(); const controller = new AbortController(); pendingSeek.current = controller;
     try {
       const seconds = await seekToMoment(player.current, moment.at_seconds, (result.frame_count - 1) / result.fps, controller.signal);
-      setNotice(`已定位 ${seconds.toFixed(2)} 秒 · ${limbLabel[moment.limb] || moment.limb}`);
+      setNotice(`已定位 ${seconds.toFixed(2)} 秒 · ${describeLimb(moment.limb)}`);
     } catch (e) { if ((e as Error).name !== 'AbortError') setError((e as Error).message); }
   }
   return <main>
@@ -125,7 +126,7 @@ function Review() {
           <p aria-live="polite">{notice}</p>
           <h3>需要核查的片段</h3><p>以下是模型诊断，不是未经证实的技巧建议。</p>
           {(result.moments || []).map(m => <div key={m.id} className="moment"><button data-frame={m.frame} data-seconds={m.at_seconds} onClick={() => void jump(m)}>
-            查看 {m.at_seconds.toFixed(2)} 秒 · {limbLabel[m.limb] || m.limb} · {m.title}</button><p>{m.explanation}</p></div>)}
+            查看 {m.at_seconds.toFixed(2)} 秒 · {describeLimb(m.limb)} · {m.title}</button><p>{m.explanation}</p></div>)}
           <label>目标身高（cm）<input aria-label="目标身高" type="number" min={100} max={230} value={height} onChange={e => setHeight(Number(e.target.value))} /></label>
           <label>目标臂展（cm）<input aria-label="目标臂展" type="number" min={80} max={260} value={span} onChange={e => setSpan(Number(e.target.value))} /></label>
           <button disabled={busy} onClick={() => void attempt(generate)}>生成我的预览</button>

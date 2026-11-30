@@ -28,3 +28,17 @@ test('only a non-mock full-model compared result can show a model comparison can
   r.quality.check_scope='full_model';assert.equal(classifyResult(r).techniques.length,1)
   r.quality.evidence='insufficient';assert.equal(classifyResult(r).techniques.length,0)
 })
+test('full-model audit intervals stay diagnostics and cannot become technique advice', () => {
+  const r=result(); r.kind='generate'; r.quality.check_scope='full_model'
+  r.moments=[{ id:'collision', kind:'model_constraint', check_id:'self_collision',
+    start_frame:20,frame:30,end_frame:40,at_seconds:1,media:'video',limb:null,
+    title:'Model body overlap',explanation:'Saved model check' }]
+  const groups=classifyResult(r)
+  assert.equal(groups.diagnostics.length,1); assert.equal(groups.techniques.length,0)
+  r.moments[0].start_frame=31
+  assert.equal(classifyResult(r).diagnostics.length,0)
+  r.moments[0].start_frame=20; r.quality.check_scope='geometry_only'
+  assert.equal(classifyResult(r).diagnostics.length,0)
+  r.quality.check_scope='full_model'; r.moments[0].check_id=null
+  assert.equal(classifyResult(r).diagnostics.length,0)
+})

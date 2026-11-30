@@ -74,15 +74,27 @@ class Suggestion(Model):
 class Moment(Model):
     """A model diagnostic, not an observed technique recommendation."""
     id: str
-    kind: Literal['contact_gap', 'unconfirmed_contact']
+    kind: Literal['contact_gap', 'unconfirmed_contact', 'model_constraint']
+    start_frame: int | None = Field(default=None, ge=0)
     frame: int = Field(ge=0)
     at_seconds: float = Field(ge=0)
     end_frame: int = Field(ge=0)
-    limb: Literal['left_hand', 'right_hand', 'left_foot', 'right_foot']
+    limb: Literal['left_hand', 'right_hand', 'left_foot', 'right_foot'] | None = None
+    check_id: str | None = Field(default=None, min_length=1)
     title: str
     explanation: str
     media: Literal['video'] = 'video'
     gap_cm: float | None = Field(default=None, ge=0)
+
+    @model_validator(mode='after')
+    def review_interval(self):
+        if not (self.start_frame if self.start_frame is not None else self.frame) <= self.frame <= self.end_frame:
+            raise ValueError('Review time must lie inside the diagnostic interval')
+        if self.kind == 'model_constraint' and not self.check_id:
+            raise ValueError('A model diagnostic must identify its saved check')
+        if self.kind != 'model_constraint' and self.limb is None:
+            raise ValueError('A contact diagnostic must identify its limb')
+        return self
 
 class Quality(Model):
     evidence: Literal['sufficient', 'low_confidence', 'insufficient']
@@ -116,6 +128,8 @@ class Result(Model):
         for moment in self.moments:
             if not moment.frame <= moment.end_frame < self.frame_count or abs(moment.at_seconds-moment.frame/self.fps)>1e-6:
                 raise ValueError('Diagnostic moment does not match native frame time')
+            if moment.kind == 'model_constraint' and (self.is_mock or self.quality.check_scope != 'full_model'):
+                raise ValueError('Model audit moments require a real full-model result')
         if self.technique_status in ('compared', 'no_improvement') and self.baseline_status != 'passed':
             raise ValueError('Compare techniques only after baseline passes model checks')
         if self.quality.evidence == 'insufficient' and self.baseline_status == 'passed':

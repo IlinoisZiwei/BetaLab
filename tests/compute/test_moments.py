@@ -33,5 +33,17 @@ class MomentsTest(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 Result(**base,moments=[{**m,**change}])
 
+    def test_model_checks_require_interval_evidence_and_full_model_scope(self):
+        m=dict(id='model',kind='model_constraint',start_frame=1,frame=2,end_frame=3,
+            at_seconds=2/30,check_id='self_collision',title='Model overlap',explanation='Not technique advice')
+        Moment(**m)
+        for change in ({'start_frame':3},{'end_frame':1},{'check_id':None}):
+            with self.assertRaises(ValidationError): Moment(**{**m,**change})
+        base=dict(kind='analyze',is_mock=True,algorithm_version='test',source_analysis_version='test',
+            calibration_version='test',source_video_id='test',frame_count=4,fps=30,
+            quality=dict(evidence='insufficient',geometry_status='assumed',check_scope='full_model'),
+            baseline_status='not_requested',technique_status='not_requested')
+        with self.assertRaises(ValidationError): Result(**base,moments=[m])
+
 if __name__=='__main__':
     unittest.main()

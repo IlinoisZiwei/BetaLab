@@ -4,7 +4,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-BetaLab 是一个使用 React、TypeScript、Vite、FastAPI 和 PostgreSQL 的移动端优先攀岩原型。本手册描述 **截至 2026 年 11 月 29 日在本地核验的实现**，不代表已部署网站包含全部功能。本手册统一替代此前分散的阶段报告和交接说明。原文仅保存在本地归档包中，不随 Git 提交或推送。
+BetaLab 是一个使用 React、TypeScript、Vite、FastAPI 和 PostgreSQL 的移动端优先攀岩原型。本手册描述 **截至 2026 年 11 月 30 日在本地核验的实现**，不代表已部署网站包含全部功能。本手册统一替代此前分散的阶段报告和交接说明。原文仅保存在本地归档包中，不随 Git 提交或推送。
 
 ## 目录
 
@@ -521,7 +521,7 @@ backend/.venv/bin/python -m backend.db.demo_catalog demo/showcase.local.json
 - 身高缩放模板尺寸；臂展独立调整上臂、前臂和手部尺寸。肩宽加双侧完整手臂长度必须等于输入臂展。其余身体比例、质量和能力参数仍是假设，不代表全身扫描或本人力量测量。
 - 复用现有队列、单 worker、幂等、实时源视频权限检查、重试、通知、私有产物哈希和播放校验。准备好的观测明确使用 `prepared:trialN` 引用，不伪造已完成的分析任务；清单不能替代访问权限，每次请求仍核查原视频。
 - 每次 Generate 都创建新计算任务。已有结果可从 My Skeletons 重开，无需再算；未启用自动结果缓存。预生成 demo 与这两种操作独立。
-- 任务成功只表示计算与导出完成。未收敛或约束未通过的结果仍是诊断，不能成为合格攀爬建议；物理验证始终为 false。结果保存新视频、轨迹、实际身体参数、指标、约束、求解诊断和来源。
+- 任务成功只表示计算与导出完成。未收敛或约束未通过的结果仍是诊断，不能成为合格攀爬建议；物理验证始终为 false。结果保存新视频、轨迹、实际身体参数、指标、约束、求解诊断、可点击的诊断时间点和来源。
 
 ### 本地启动
 
@@ -556,5 +556,30 @@ Trial2 初次失败是因为上游加载器把中间墙相对竖直的角度限�
 `npm run check` 运行 TypeScript 和前端／构建回归。后端使用 `BETALAB_TEST_DB=1 backend/.venv/bin/python -m unittest discover -s tests/compute -v`。测试应使用与演示 worker 不同的数据库：单 worker 锁作用于整个数据库，分开 schema 仍会冲突。
 
 显式开启的 `test_live_science.py` 使用真实短区间求解比较165/168、165/180、175/180 cm，检查输出关节中的上臂长度和轨迹变化。使用科学解释器并设置 `BETALAB_TEST_LIVE_SCIENCE=1` 与 `BETA_TRANSLATOR_ROOT`。这个短测试不替代全视频浏览器验收。如需重新做全视频浏览器验收，设置 `BETALAB_TEST_LIVE_BROWSER=1` 和 `BETALAB_LIVE_CASE_INDEX=0`、`1`或`2`，在后端测试环境运行 `test_live_browser.py`；这会创建真实新任务，可能耗时很久。本机验收记录、日志和截图存于 `backend/compute/runs/live-check/`，不提交 Git。
+
+### 诊断时间点与 B4 交接 — 11月30日
+
+打开 **My Page → My Skeletons → 已完成的计算任务 → Diagnostic issues → View moment**。播放器暂停在记录的原始帧时间，上方骨架与下方原视频保持同步。区间标签表示问题涉及的完整时间段，按钮定位其中有代表性的一帧。示例仍是独立说明，不关联真实录像；模型诊断不评价原攀爬者的技巧、力量或疲劳。
+
+`prepared_moments.py` 从固定版本 Beta_Translator `body_pipeline`／`body_report` 导出的 `trajectory.npz` 接触偏差和 `metrics.csv` 逐帧失败标记中提取记录。最多选8段偏差最大的墙面接触区间，换岩点时拆段；其他模型检查各选最长的失败区间。接触链接定位最大偏差帧；其他检查定位记录指标最差的一帧，或没有程度指标时的首个失败帧。自由肢体与地面候选不参与墙面接触偏差。**0.1 cm** 是该完整身体模型的数值阈值；历史 Trial2 几何预览的 **5 cm** 阈值和源诊断均未改动。未收敛、未知约束及未选中的问题保留在完整报告里，不编造时间点。
+
+结果契约新增 `model_constraint`、可选 `start_frame`、`check_id`；全身模型检查允许 `limb` 为 null。时间点继续使用 `frame`、`end_frame`、`at_seconds=frame/fps` 和 `media=video`。只有真实完整模型结果才能展示此类诊断，不能进入 Technique results。`suggestions=[]` 和 `technique_status=not_requested` 保持不变。受认证保护的 `moments` 产物记录源视频／版本、时间轴、输入哈希、筛选方式和提取代码哈希。
+
+后续 Generate 会自动导出这些时间点。已有准备案例可用科学解释器显式补充；这个后处理**不重跑求解，也不把历史结果重新标成新计算**：
+
+```sh
+/path/to/scientific/python -m backend.compute.refresh_moments TASK_ID [TASK_ID ...]
+```
+
+命令重新核查权限和文件完整性，保持原视频、轨迹、诊断和来源文件逐字节不变，私下保留更新前的结果清单，并通过数据库事务关联不可变的新报告。相同输入重复执行不会继续增加版本。已保存的预生成 demo 与公开 Pages 不变。
+
+本机三个既有两轮优化结果现在各有 **14 个筛选后的时间点**。共42个链接通过桌面和手机视口浏览器检查，覆盖视频元数据未加载、重复点击、切换案例、刷新重开；两个尺寸共检查84次链接。这是浏览器自动化，不代表实体手机验收。5项科学后处理测试覆盖阈值、原始帧、岩点切换、无效证据及真实保存数组；97项普通后端、17项前端／构建测试、TypeScript和生产构建通过。记录和截图在被忽略的 `backend/compute/runs/moments-check/`。
+
+复现时，用科学解释器设置 `BETALAB_MOMENTS_SCIENCE=1` 运行 `test_prepared_moments.py`；加 `BETALAB_MOMENTS_REAL=1` 与 `BETA_TRANSLATOR_ROOT` 可核查本地三个真实结果。设置 `BETALAB_MOMENTS_BROWSER=1` 运行 `test_prepared_moments_browser.py`，使用正在运行的本地 showcase，不提交计算任务。更新事务和权限检查包含在普通隔离数据库测试中。
+
+| 团队事项 | 当前交付 | 仍待完成 |
+| --- | --- | --- |
+| B4.2 时间点跳转 | 真实保存的诊断 → 当前界面 → 对应视频／帧；三个案例已验证 | 队友与实体设备验收 |
+| B4.1 结果展示 | 示例、真实模型诊断、来源和时间点契约已接通 | 真实技巧建议／比较；不能整体标为完成 |
 
 任意新上传视频仍需独立的人工核查／标定和源动作重建适配；真实技巧比较、物理可行性、跨设备人工测试仍未完成。共享产品设计、社区和日历调整需与队友协调，不属于本次算法补丁。
