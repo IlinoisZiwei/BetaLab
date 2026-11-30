@@ -14,6 +14,8 @@ def source_artifact_response(video_id,name,user_id,request):
     if name not in ('video','poster'):
         raise HTTPException(404,'Source preview not found')
     reference=service.source_analysis(video_id,user_id,current_only=False)
+    if reference['source_analysis_id'].startswith('prepared:'):
+        raise HTTPException(404, 'Prepared observations have no source-analysis preview; open the original or saved demo')
     from backend.database import database
     with database() as db:
         service.source(db,video_id,user_id,lock=True)

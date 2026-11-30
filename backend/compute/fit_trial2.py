@@ -30,7 +30,7 @@ def profile_for(source, height, span):
     profile['evidence'].update(height='user_input',arm_span='user_input',geometry='Template proportions; not a measured full-body scan')
     return profile
 
-def fit(source, out, height, span, frames, iterations, render=False):
+def fit(source, out, height, span, frames, iterations, render=False, scene_angles=None):
     import numpy as np
     source, out = source.resolve(), out.resolve()
     if out.exists():
@@ -59,10 +59,16 @@ def fit(source, out, height, span, frames, iterations, render=False):
     write(spec_path,spec)
     cfg = json.loads((project/'configs/trials/trial2.json').read_text())
     cfg['scene']['spacing_cm'] = 14.3
+    if scene_angles is not None:
+        cfg['scene'].update(middle_deg=scene_angles[0], upper_deg=scene_angles[1])
     cfg['baseline'] = 'data/betalab_observation_seed.npz'
     write(project/'configs/trials/trial2.json',cfg)
     data = load_trial2(project)
-    scene = Trial2Scene(project,**cfg['scene'])
+    if scene_angles is None:
+        scene = Trial2Scene(project,**cfg['scene'])
+    else:
+        from .calibration import scene_for
+        scene = scene_for(project, *scene_angles)
     # Reconstruct an initializer from original pixel observations in the NEW scene.
     # It is a starting estimate, not a measured or feasible source skeleton.
     seed = seed_pose(data,scene,height)
@@ -73,8 +79,17 @@ def fit(source, out, height, span, frames, iterations, render=False):
         initialization='Fresh original-pixel seed in 14.3 cm scene; no saved optimized q',
         preserve_contact_order=True,preserve_contact_timing=True,techniques='not yet ported',
         geometry_status='assumed',physical_validation=False))
-    result = BodyModel(user_profile=profile).fit('trial2',project=project,frames=frames,
-        iterations=iterations,candidates=('steady',),output_root=out/'fit',render=render)
+    from beta_translator import body_pipeline
+    original_loader = body_pipeline.load_trial
+    if scene_angles is not None:
+        from .prepared_trial2 import load_trial
+        body_pipeline.load_trial = load_trial
+    try:
+        # Scoped to this isolated scientific process; restore even if the solve fails.
+        result = BodyModel(user_profile=profile).fit('trial2',project=project,frames=frames,
+            iterations=iterations,candidates=('steady',),output_root=out/'fit',render=render)
+    finally:
+        body_pipeline.load_trial = original_loader
     write(out/'result.json',result)
     return result
 

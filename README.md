@@ -4,7 +4,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-A mobile-first climbing prototype built with React, TypeScript, Vite, FastAPI and PostgreSQL. This handbook describes the **implementation verified locally as of November 23, 2026**; this does not imply that the deployed site includes every feature. It replaces the separate phase reports and handoff guides; their originals remain in a local-only archive, excluded from Git commits and pushes.
+A mobile-first climbing prototype built with React, TypeScript, Vite, FastAPI and PostgreSQL. This handbook describes the **implementation and local integration notes updated November 29, 2026**; this does not imply that the deployed site includes every feature. It replaces the separate phase reports and handoff guides; their originals remain in a local-only archive, excluded from Git commits and pushes.
 
 ## Contents
 
@@ -21,13 +21,14 @@ A mobile-first climbing prototype built with React, TypeScript, Vite, FastAPI an
 11. [Demo and troubleshooting](#demo)
 12. [Responsibilities and next steps](#next)
 13. [References and version history](#history)
+14. [Local prepared-case generation](#local-generation)
 
 <a id="overview"></a>
 ## 1. Project overview
 
 BetaLab connects route browsing, climbing videos and body-proportion-based skeleton previews. The intended workflow is to analyze an uploader's movement, adapt it to another user's height and arm span while preserving contact order and timing, then compare a small number of applicable techniques after validation.
 
-The local application includes authenticated accounts, persistent uploads, private media, background tasks and notifications. Algorithm coverage is narrower: Trial2 supports diagnostic source/target previews; other videos support input extraction and calibration review, not complete skeleton adaptation yet.
+The local application includes authenticated accounts, persistent uploads, private media, background tasks and notifications. Algorithm coverage is bounded: the three prepared cases support local personalized diagnostic generation (§14); arbitrary uploads support input extraction and calibration review, not complete skeleton adaptation yet.
 
 The [GitHub Pages site](https://ilinoisziwei.github.io/BetaLab/) is a static frontend deployment. It does not host the local API, database, private uploads or worker. A Git push does not transfer local user data or scientific model assets.
 
@@ -40,10 +41,10 @@ The [GitHub Pages site](https://ilinoisziwei.github.io/BetaLab/) is a static fro
 | Catalog | Movement Fishtown and 73 highlighted route-photo entries, plus r1 | Review uncertain photo annotations; additional catalog data |
 | Tasks and notifications | Persistent queue, one worker, retries, notifications, protected artifacts | Broader operational/performance testing |
 | Upload analysis | Automatic submission, submission recovery, failure/retry and refresh recovery | More real-video failure cases and clearer corrective guidance |
-| Community → My Library | Source-bound generation request, body inputs, task state and diagnostic playback | Generalize generation beyond the calibrated Trial2 source |
+| Community → My Library | Source-bound generation request, body inputs, task state and diagnostic playback | Arbitrary-video reconstruction; validate physical feasibility |
 | New-video inputs | Extraction, contact versions, local calibration; measured-input panel assembly/camera alignment and unified export | Real handheld calibration data, automatic moving-camera recovery, body depth/source reconstruction and adaptation |
 | Trial2 geometry | v5 source and target diagnostic previews | Baselines still fail; source-motion investigation is currently paused |
-| Result presentation | Separate examples, diagnostics and gated technique results | Full-model checks and real technique comparison are not implemented in the current flow |
+| Result presentation | Separate examples, geometry/full-model diagnostics and gated technique results | Validate model feasibility; real technique comparison remains deferred |
 | Social interactions | Persistent comments with one level of replies, comment likes, timestamped live comments (danmaku), video likes/saves/shares, want-to-try routes and follow, on uploads and bundled samples alike; author page from a tap or right swipe (N2.8); All / Following public-video feeds; draggable short-video timeline; explicit attempt visibility controls; real My Page social statistics; Community feed paging; share links | Private-account follow approval, public liked/saved collections and real-device rehearsal; see `docs/SOCIAL_API.md` |
 
 Task completion means computation and storage finished. It does not mean the climbing movement passed geometric or physical validation.
@@ -167,9 +168,10 @@ For LAN testing, bind Vite to `0.0.0.0`, add the exact LAN origin to `APP_ORIGIN
 - **Community:** open a public video, then select its route chip to see the wall, mark the route Want to Try, or open Watch Community Beta. The same video keeps its likes, comments, and saved state in both places. Community Beta lists public uploads with `share_as_beta=true` and designated preset beta clips. Opting in exposes the uploader measurements for comparison.
 My Page contains the My Library collections, including the My Skeletons tab. The notification bell opens task notifications; Community generation opens the selected skeleton task automatically. Background polling does not add a toolbar to the home layout.
 
-- **Personal skeleton:** open an actual Community video → Generate beta → retrieve its source analysis → enter height and arm span → submit → My Library / My skeletons → notification or saved result. Requests bind to the actual video and analysis version, never a substitute from the same route. Currently only the supported Trial2 analysis can seed this diagnostic flow.
+- **Personal skeleton:** open an actual Community video → Generate beta → retrieve its source analysis → enter height and arm span → submit → My Library / My skeletons → notification or saved result. Requests bind to the actual video and analysis version, never a substitute from the same route. The supported Trial2 analysis and the three pinned prepared cases (§14) can seed this diagnostic flow; arbitrary uploads cannot yet do so.
 - **New-video review:** after input preparation, open New video inputs → inspect candidates and reference image → review calibration → save. Input completion does not unlock personal generation.
 - **Results:** example suggestions are isolated; real diagnostic moments seek within their own task video. Personal outputs stay private and continue to depend on access to the source video.
+- **Calendar:** My Page records climbing activity; manually recorded climbing dates are separate from video upload dates.
 
 <a id="api"></a>
 ## 6. Backend and API contracts
@@ -404,13 +406,13 @@ ZIP SHA-256: `64dcfe608ee71f8e92457991708e17ce065c94cb380ea072ef913337f654de67`.
 
 A owns account/video foundations, storage, deployment and backup recovery. B owns catalog/community experience, persistent social interactions and shared visual polish. C owns algorithm adapters, task execution, result contracts and notification services. C has also connected the main-page compute workflows; this supersedes older plans that described that integration as wholly pending for B.
 
-Recommended C sequence:
+Prepared-case web generation is now integrated (§14). Remaining C work:
 
 1. Manual contact correction is implemented; review real recordings and bind an explicit contact version when future reconstruction tasks consume these inputs.
 2. Global alignment code passes synthetic known-truth acceptance; collect real handheld wall/camera measurements and per-frame controls for real-data validation. Automatic camera self-calibration/SfM is not implemented.
-3. Integrate new-video source reconstruction, then target-body adaptation; validate on a non-Trial2 full recording.
+3. Integrate arbitrary new-video source reconstruction and target-body adaptation; prepared Trial1/3 generation does not establish this general capability.
 4. When source investigation resumes, resolve the two remaining Trial2 contact segments without weakening thresholds or deleting failures.
-5. After a valid baseline, implement full-model checks and limited applicable technique comparisons, with reproducible scoring and explanations. Initial scope preserves contact order/timing and compares at most three candidates; ties retain the baseline.
+5. Validate the existing full-model diagnostic checks and establish a valid baseline before limited applicable technique comparisons, with reproducible scoring and explanations. Initial scope preserves contact order/timing and compares at most three candidates; ties retain the baseline.
 6. Measure full-length latency, test real devices, improve the developer calibration editor with B, and update standby/handoff evidence after algorithm changes.
 
 Source-motion diagnostics and real technique comparison remain paused by the current project decision. Social persistence, deployment and device rehearsal need A/B collaboration. Email recovery, operating-system push notifications, user-created gyms/routes, cloud scaling and automatic backup tooling are outside the completed prototype.
@@ -460,11 +462,11 @@ The `betalab_showcase` account has three **saved, pre-generated demonstrations**
 | Corner Study · Demo | 976 frames / 32.53 s, saved target measurements shown in UI | Historical focused Trial2 diagnostic; failed baseline unchanged |
 | Trial3 · Demo Study | 503 frames / 16.77 s, model height 180 cm | Existing full-sequence 2D trajectory; original body unknown; arm span not independently specified |
 
-Community → **Generate beta / Use skeleton** → **Prepared skeleton demo** → **Save demo to My Skeletons** → My Page → My Skeletons → Saved demonstrations. Saving is idempotent and never queues computation or changes the demo's body measurements. New results retain original diagnostics and limitations. The upper pane is a focused planar skeleton/contact schematic; the lower pane preserves the complete original frame with letterboxing. Wall thumbnails are extracted from each original recording, not synthesized geometry.
+Community → **Generate beta / Use skeleton** → **View pre-generated example** → **Save demo to My Skeletons** → My Page → My Skeletons → Saved demonstrations. Saving is idempotent and never queues computation or changes the demo's body measurements. Saved demos retain original diagnostics and limitations. The upper pane is a focused planar skeleton/contact schematic; the lower pane preserves the complete original frame with letterboxing. Wall thumbnails are extracted from each original recording, not synthesized geometry.
 
 Migration `016_demo_previews.sql` separates prepared demos and per-user saves from compute tasks. Authenticated `/api/demo-previews` endpoints recheck source visibility for metadata, saved listings, wall images and byte-range video delivery; checksums protect media integrity. A source made private/deleted ceases to be accessible to other users. Demo sources reject analysis submissions; ordinary upload/Trial2 workflows retain their existing behavior.
 
-**Algorithm connection:** `backend.compute.demo_algorithm` is an offline adapter to the pinned CIS5810 `trial1_refinement_pipeline` and `full_sequence_pipeline`. It is not a new web-generation worker. Both input loaders passed local validation without solving. Default operation checks inputs only; execution additionally requires `--execute` and `BETALAB_DEMO_COMPUTE_ENABLED=1`, writes a separate upstream output run, and never calls Trial2 or technique comparison. These entry points support height/template proportions, not independently entered arm span; browser generation for these two cases stays disabled pending worker integration and validation.
+**Historical offline adapter (local web generation is now described in §14):** `backend.compute.demo_algorithm` is an offline adapter to the pinned CIS5810 `trial1_refinement_pipeline` and `full_sequence_pipeline`. It is not a new web-generation worker. Both input loaders passed local validation without solving. Default operation checks inputs only; execution additionally requires `--execute` and `BETALAB_DEMO_COMPUTE_ENABLED=1`, writes a separate upstream output run, and never calls Trial2 or technique comparison. These entry points support height/template proportions, not independently entered arm span; this legacy CLI remains separate from the new local web worker in §14.
 
 ```sh
 # Use the scientific Python; these commands validate inputs without running solvers.
@@ -506,3 +508,53 @@ Original Trial2 video SHA-256: `9964d27ca051953d77cf10ee94a1772bd73e30d7e23fa09a
 The local-only, Git-ignored `docs/archive/documentation-2026-11-19.zip` archive contains all 23 prior documentation files, including README.txt, the implementation plan, Yiru's log, backend/local-server guides and 15 compute documents. `MANIFEST.json` inside the ZIP records each original path and SHA-256. Archive SHA-256: `1288612b30634c28fe4189432c341cd8e97dd16712a9cb6f8e265455cc4b469a`. Extract it into a separate directory to inspect history without overwriting this handbook. Original text and authorship are preserved; historical claims are not current instructions.
 
 Maintain both language editions together. Keep operational explanations here, schemas in their existing machine-readable directory, and detailed run evidence in private/local artifact storage. Do not create another phase-specific README for each update.
+
+<a id="local-generation"></a>
+## 14. Local personalized generation for the three prepared cases
+
+The local Generate flow now calls **[CIS5810 Beta_Translator](https://github.com/IlinoisZiwei/Beta_Translator)** (`ff85726da2fbbd2616c409b01d6c03833ab62ce9`) rather than copying a saved demo. Trial1, Corner Study / Trial2 and Trial3 are identified by the original recording's SHA-256. The public GitHub Pages demo remains pre-generated, login-free playback only. Existing prepared videos remain separately viewable/saveable.
+
+### Scope and execution
+
+- `live_cases.py` validates the three loaders and records immutable input hashes, source revision, calibration and iteration budget in private `data/compute/live-cases.json`. It does not solve anything. Prepare again after changing scientific inputs; old requests are rejected as stale.
+- `prepared_job.py` calls the upstream `BodyModel` on **all native frames**, with a single `steady` candidate. This is a new solve, not a technique comparison. Trial2 uses a separate project via the existing `fit_trial2` adapter: 14.3 cm grid, 62°/20° relative to vertical (the confirmed 28°/70° relative to horizontal). Historical Trial2 diagnostics and upstream files are not overwritten. Trial1/3 retain their own declared scene assumptions.
+- Height scales template dimensions; arm span separately scales the upper arms, forearms and hand dimensions. Shoulder width plus both complete arms must equal the submitted arm span. Other proportions, mass and capability parameters remain assumptions, not a scan or calibrated personal strength.
+- The existing queue, singleton worker, idempotency, live source permissions, retries, notifications, private artifact hashes and media checks are reused. A prepared observation reference is explicitly `prepared:trialN`, not a fabricated completed analysis task. Case manifests do not authorize access: every request still checks the source video.
+- Every click on Generate starts a fresh task. Already completed results can be reopened from My Skeletons without recomputation; automatic result caching is not enabled. Pre-generated demos are independent of both operations.
+- A successful task means the computation/export finished. Nonconvergence and constraint failures remain diagnostic results, never a validated climbing recommendation. Physical validation is always false. Results include the newly computed video, trajectory, exact body profile, metrics, constraints, solver diagnostics and provenance.
+
+### Local startup
+
+1. Use the pinned CIS5810 checkout and a Python 3.12 environment with its scientific dependencies **plus** `backend/requirements.txt`. Keep the existing scientific checkout unchanged if sharing it with coursework: an independent Python 3.12 venv can install the backend requirements and reference the source venv's `lib/python3.12/site-packages` through a local `.pth` file. This overlay depends on that source environment remaining present; it is not a portable installation.
+2. In local `.env`, set `BETA_TRANSLATOR_ROOT`, `BETA_TRANSLATOR_PYTHON`, `COMPUTE_MODE=real` and `BETALAB_DEMO_COMPUTE_ENABLED=1`; configure the database and actual frontend origin. Apply migrations and prepare the existing demo catalog using the local showcase config. Credentials and media remain ignored by Git.
+3. Prepare the registry with the configured scientific interpreter (substitute the configured absolute paths):
+
+   ```sh
+   /path/to/scientific/python -m backend.compute.live_cases --source /path/to/Beta_Translator --iterations 15
+   backend/.venv/bin/python -m backend.compute.preflight run
+   ```
+
+   `preflight run` validates dependencies, source files, registry and migrations before becoming the worker. In separate terminals start the API (`python -m uvicorn backend.app:app --host 127.0.0.1 --port 8788`) using the backend environment, and `npm run dev -- --host 127.0.0.1 --port 5173`.
+4. Sign in, open a prepared case through Community / its route, choose Generate beta, enter height and arm span, and choose Generate my skeleton. View pre-generated example and Save demo remain separate. My Skeletons shows queue/processing times and the new result after notification.
+
+Prepared full-body tasks use `PREPARED_COMPUTE_TIMEOUT_SECONDS` (default 14,400 seconds); the existing Trial2 diagnostic timeout is unchanged. The registry's iteration budget controls work, not correctness. Changing it while jobs are queued/running invalidates their input version, so drain the queue first. Two-iteration runs are useful for integration acceptance but are explicitly limited diagnostic runs, not quality acceptance. Do not promise the historical solver timings for a different budget or machine.
+
+### Verification and remaining work
+
+Full-video acceptance on this Mac (2026-11-29) used **165 cm height / 168 cm arm span and two optimizer iterations**. These are new solver outputs, not the saved demos. Processing times include solving and export, excluding queue time:
+
+| Case | Native frames / fps | Processing time | Browser acceptance | Model quality |
+| --- | --- | --- | --- | --- |
+| Trial1 | 417 / 30 | 256.8 s (4m 17s) | Playback, refresh/reopen and notification pass | Not converged; baseline failed |
+| Corner Study / Trial2 | 976 / 30 | 946.6 s (15m 47s) | Retry, playback, refresh/reopen and notification pass | Not converged; baseline failed |
+| Trial3 | 503 / 30 | 505.5 s (8m 26s) | Playback, refresh/reopen and notification pass | Not converged; baseline failed |
+
+Trial2 initially failed because the upstream loader limits the middle wall to 55° from vertical. The prepared worker now uses BetaLab's existing confirmed-angle scene adapter for 62°/20°, without changing upstream guards or historical diagnostics. The failed task remains in history; its retry completed. After the queue drained, the local registry was restored to **15 iterations for future requests**. That budget has not been timed or quality-validated by this acceptance run; the three saved results remain the two-iteration diagnostics above.
+
+Regression evidence: 94 ordinary backend tests passed (43 environment-gated tests skipped in the November 30 recheck), 16 frontend/build tests, TypeScript and production build passed. Separate checks passed for two real scientific tests, the renderer, the saved-demo browser flow and the intercepted UI retry flow. The latter confirms a lost response reuses its idempotency key, while a later deliberate Generate creates a new request; enable it with `BETALAB_TEST_LIVE_UI=1` to run `test_live_ui_requests.py`. It starts no solver. Full-video acceptance receipts are in ignored `backend/compute/runs/live-check/acceptance.json`.
+
+`npm run check` runs TypeScript and the frontend/build regression tests. Backend tests: `BETALAB_TEST_DB=1 backend/.venv/bin/python -m unittest discover -s tests/compute -v`. Use a separate database from the running demo worker because its advisory lock is database-wide, even when test schemas differ.
+
+The opt-in `test_live_science.py` uses actual short CIS5810 solves to compare 165/168, 165/180 and 175/180 cm profiles, verifies upper-arm lengths in output joints and verifies changed trajectories. Run with `BETALAB_TEST_LIVE_SCIENCE=1`, `BETA_TRANSLATOR_ROOT`, and the scientific Python. These short tests are distinct from full-video browser acceptance. For a fresh full-video browser run, set `BETALAB_TEST_LIVE_BROWSER=1` and `BETALAB_LIVE_CASE_INDEX=0`, `1` or `2`, then run `test_live_browser.py` with the backend test environment. This starts a real new task and may take a long time. Local acceptance receipts, logs and screenshots are under `backend/compute/runs/live-check/`, outside Git.
+
+Arbitrary new uploads still require their own reviewed/calibrated inputs and a reconstruction adapter. True technique comparison, physical validity and cross-device human evaluation remain outside this integration. Shared product redesign and social/calendar changes belong with the team, not this algorithm patch.

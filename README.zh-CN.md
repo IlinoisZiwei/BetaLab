@@ -4,7 +4,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-BetaLab 是一个使用 React、TypeScript、Vite、FastAPI 和 PostgreSQL 的移动端优先攀岩原型。本手册描述 **截至 2026 年 11 月 23 日在本地核验的实现**，不代表已部署网站包含全部功能。本手册统一替代此前分散的阶段报告和交接说明。原文仅保存在本地归档包中，不随 Git 提交或推送。
+BetaLab 是一个使用 React、TypeScript、Vite、FastAPI 和 PostgreSQL 的移动端优先攀岩原型。本手册描述 **截至 2026 年 11 月 29 日在本地核验的实现**，不代表已部署网站包含全部功能。本手册统一替代此前分散的阶段报告和交接说明。原文仅保存在本地归档包中，不随 Git 提交或推送。
 
 ## 目录
 
@@ -21,13 +21,14 @@ BetaLab 是一个使用 React、TypeScript、Vite、FastAPI 和 PostgreSQL 的�
 11. [展示与故障处理](#demo)
 12. [分工与下一步](#next)
 13. [引用与版本历史](#history)
+14. [准备案例的本地生成](#local-generation)
 
 <a id="overview"></a>
 ## 1. 项目概览
 
 BetaLab 将路线浏览、攀岩视频和基于身体比例的骨架预览连接起来。目标流程是分析上传者动作，在固定接触顺序和时序的基础上，按另一人的身高和臂展适配，再在验证通过后比较少量适用技巧。
 
-本地应用已有真实账号、持久化上传、私有媒体、后台任务和通知。算法能力范围更窄：Trial2 支持源动作和目标身材的诊断预览；其他视频目前支持输入提取与标定核查，尚未完成完整骨架适配。
+本地应用已有真实账号、持久化上传、私有媒体、后台任务和通知。算法有明确范围：三个准备案例支持本地个性化诊断生成（§14）；任意新视频目前支持输入提取与标定核查，尚未完成完整骨架适配。
 
 [GitHub Pages 页面](https://ilinoisziwei.github.io/BetaLab/)是静态前端部署，不运行本地 API、数据库、私有上传或 worker。Git push 不会传输本地用户数据或科学计算模型资源。
 
@@ -40,10 +41,10 @@ BetaLab 将路线浏览、攀岩视频和基于身体比例的骨架预览连接
 | 路线目录 | Movement Fishtown、73张高亮路线图及 r1 | 核查不确定图片标注，补充其他目录数据 |
 | 任务与通知 | 持久队列、单 worker、重试、通知、受保护产物 | 更广泛运行与性能验证 |
 | 上传后分析 | 自动提交、提交恢复、失败重试、刷新恢复 | 更多真实视频异常场景和更具体的处理提示 |
-| Community → My Library | 绑定源视频的生成请求、身材输入、任务状态、诊断播放 | 将生成能力推广到已标定 Trial2 以外的视频 |
+| Community → My Library | 绑定源视频的生成请求、身材输入、任务状态、诊断播放 | 任意视频重建；验证物理可行性 |
 | 新视频输入 | 输入提取、人工接触版本、局部标定；有测量输入时的墙面拼接/相机对齐与统一导出 | 真实手持视频标定数据、自动移动相机恢复、人体深度/源动作重建及适配 |
 | Trial2 几何 | v5 源动作与目标身材诊断预览 | 基线仍失败；源动作调查目前暂缓 |
-| 结果展示 | 示例、诊断和设有准入条件的技巧结果分开 | 当前流程尚未实现完整模型检查和真实技巧比较 |
+| 结果展示 | 示例、几何／完整模型诊断和设有准入条件的技巧结果分开 | 验证模型可行性；真实技巧比较继续暂缓 |
 | 社区互动 | 持久化评论及一层回复、评论点赞、按时间点出现的弹幕（界面称 live comments）、视频点赞/收藏/转发、想爬路线、关注，上传视频与预置示例均支持；点击作者或右滑进入作者主页（N2.8）；All / Following 公开视频流；可拖动的小视频时间轴；Attempts 中清晰的可见性切换；My Page 真实社交统计；Community 分页；分享链接 | 私有账号关注批准、公开点赞/收藏列表和真实设备演练；接口见 `docs/SOCIAL_API.md` |
 
 任务完成表示计算和保存结束，不表示攀爬动作已通过几何或物理验证。
@@ -164,12 +165,13 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ## 5. 产品流程
 
 - **上传：**选择路线 → Add my video → 标题和 Private/Public → 上传。保存与分析提交是两个独立操作；分析失败不会删除视频。刷新可以恢复任务；若提交未到达服务器，可显示 Start analysis。重试创建新 attempt。
-- **Community：**已登录用户可浏览公开用户视频。Community Beta 筛选 `share_as_beta=true` 的公开视频；该主动分享允许显示上传者身材作比较。预置 sample 仍是示例，不是用户上传记录。
+- **Community：**打开公开视频后，可通过路线标签查看墙面、标记 Want to Try，或进入 Watch Community Beta。同一视频在两处共享点赞、评论和保存状态。Community Beta 包含 `share_as_beta=true` 的公开上传视频及指定预置示例；主动分享允许显示上传者身材作比较。
 My Page 内的 My Library 包含 My Skeletons 分类；通知铃铛可打开任务通知。从 Community 提交生成后自动打开对应任务，后台轮询不占用首页布局。
 
-- **个人骨架：**打开真实 Community 视频 → Generate beta → 获取该视频的源分析 → 输入身高臂展 → 提交 → My Library / My skeletons → 通知或已保存结果。请求绑定实际视频与分析版本，不用同路线其他视频替代。目前仅支持已有 Trial2 源分析的诊断生成。
+- **个人骨架：**打开真实 Community 视频 → Generate beta → 获取该视频的源分析 → 输入身高臂展 → 提交 → My Library / My skeletons → 通知或已保存结果。请求绑定实际视频与分析版本，不用同路线其他视频替代。已有 Trial2 源分析及三个固定准备案例（§14）支持该诊断流程；任意上传视频暂不支持。
 - **新视频核查：**输入准备完成后打开 New video inputs → 查看候选和参考图 → 核查标定 → 保存。输入完成不解锁个人生成。
 - **结果：**示例建议单独展示；真实诊断时间点跳转到当前任务视频。个人产物保持私有，访问仍依赖原视频权限。
+- **日历：**My Page 记录攀爬活动；手工记录的攀爬日期与视频上传日期分开。
 
 <a id="api"></a>
 ## 6. 后端与接口约定
@@ -336,6 +338,17 @@ backend/.venv/bin/python -m unittest discover -s tests/compute -v
 
 这些专项还依赖其说明中的本地录像/报告与源环境；全新 clone 运行前需检查 setup 条件。部分浏览器测试明确导入已核验预生成产物，不重新运行源拟合。
 
+### 通知与结果的模拟数据
+
+独立 mock 执行器将 JSON 写入本地目录，不使用数据库：
+
+```sh
+backend/.venv/bin/python -m backend.compute.mock docs/compute/examples/analysis-request.json --out /tmp/betalab-fixtures/success --outcome success
+backend/.venv/bin/python -m backend.compute.mock docs/compute/examples/analysis-request.json --out /tmp/betalab-fixtures/failure --outcome failure
+```
+
+`notifications-empty.json` 用于空通知；`notifications-page.json` 的通知关联 `history.json` 中的最终任务，后者还包含排队和运行快照。延迟响应可测试加载状态；`api-error.json` 配合 HTTP 503 可测试重试。`result.json` 包含成功的模拟结果，失败时为 `null`。任务、通知和结果均明确标为 mock。
+
 ### 最新回归与历史算法证据
 
 全局标定验收通过41项普通后端测试（发现74项，33项按环境跳过）、2项单独启用的科学接口测试、4项已知真值几何测试、15项前端/构建测试和6项浏览器用例（另跳过3项），类型检查和生产构建通过。覆盖折线拼接、相机/岩点真值、世界姿态射线与接触锚点、手持缺帧、固定相机移动拒绝、非法标定、版本/旧更新冲突、权限/完整性、UI错误、重投影叠图和刷新。几何与界面成功用例使用明确标记的合成测量，真实手持标定仍因缺数据而未完成。已有计算文件除API路由注册外内容完全未变，未执行Trial2重拟合或技巧比较。证据：`backend/compute/runs/world-alignment-acceptance/`。
@@ -393,13 +406,13 @@ ZIP SHA-256：`64dcfe608ee71f8e92457991708e17ce065c94cb380ea072ef913337f654de67`
 
 A 负责账号/视频基础、存储、部署和备份恢复；B 负责目录/社区体验、持久社交互动与统一视觉；C 负责算法适配、任务执行、结果契约和通知服务。C 还已接通主页面计算流程，因此旧计划中“此整合全部待 B 完成”的描述已被更新。
 
-建议 C 按以下顺序推进：
+准备案例的网页生成已接入（§14）。C仍需推进：
 
 1. 人工接触修正闭环已完成；接下来用真实录像逐段核查候选，并在未来重建任务中绑定明确的接触版本。
 2. 全局标定代码已通过已知真值合成验收；收集真实手持视频墙面/相机测量与逐帧控制点，完成真实数据验收。自动相机自标定/SfM 尚未实现。
-3. 接入新视频源动作重建，再接目标身材适配，用一条非 Trial2 完整录像验收。
+3. 接入任意新视频源动作重建和目标身材适配；准备好的Trial1/3能生成，不代表通用新视频已经支持。
 4. 恢复源动作调查后，解决 Trial2 剩余两个接触片段，不放宽阈值或删除失败样本。
-5. 基线有效后实现完整模型检查及有限适用技巧比较，提供可复现评分与解释。首版固定接触顺序/时序，最多比较3个候选；相近时保留基线。
+5. 验证已有完整模型诊断检查并建立有效基线，再进行有限适用技巧比较，提供可复现评分与解释。首版固定接触顺序/时序，最多比较3个候选；相近时保留基线。
 6. 测量完整录像耗时、测试真实设备、与 B 改善开发用标定编辑器，并在算法改变后更新备用包和交接证据。
 
 按当前项目决定，源动作诊断和真实技巧比较继续暂缓。社交持久化、部署和设备演练需要 A/B 协作。邮件找回密码、系统级推送、用户创建场馆/路线、云端扩容和自动备份工具不属于已完成原型。
@@ -449,11 +462,11 @@ A 负责账号/视频基础、存储、部署和备份恢复；B 负责目录/�
 | Corner Study · Demo | 976帧／32.53秒，界面显示原结果目标尺寸 | 历史 Trial2 聚焦诊断；基线失败结论保持不变 |
 | Trial3 · Demo Study | 503帧／16.77秒，模型身高180cm | 已有 full-sequence 二维轨迹；原攀爬者尺寸未知，未单独设定臂展 |
 
-操作路径：Community → **Generate beta／Use skeleton** → **Prepared skeleton demo** → **Save demo to My Skeletons** → My Page → My Skeletons → Saved demonstrations。重复保存不会重复添加，也不会排队计算或修改演示的身体尺寸。保留诊断和限制；上方为聚焦的二维骨架／接触示意，下方为完整原视频，竖屏录像留边、不拉伸。墙面缩略图来自各自原录像，不是合成标定几何。
+操作路径：Community → **Generate beta／Use skeleton** → **View pre-generated example** → **Save demo to My Skeletons** → My Page → My Skeletons → Saved demonstrations。重复保存不会重复添加，也不会排队计算或修改演示的身体尺寸。保留诊断和限制；上方为聚焦的二维骨架／接触示意，下方为完整原视频，竖屏录像留边、不拉伸。墙面缩略图来自各自原录像，不是合成标定几何。
 
 迁移 `016_demo_previews.sql` 将预生成演示、个人保存与计算任务分开。`/api/demo-previews` 接口在读取元数据、已保存列表、墙图及视频分段时检查登录与原视频可见性，并校验媒体哈希。原视频改私有或删除后，其他账号失去访问权限。演示源拒绝提交分析；普通上传和已有 Trial2 流程保持原行为。
 
-**算法接入边界：** `backend.compute.demo_algorithm` 是对固定版本 CIS5810 `trial1_refinement_pipeline` 和 `full_sequence_pipeline` 的本地离线适配入口，尚不是新增网页计算 worker。两个输入加载器均已通过本地核查，没有执行求解。默认只检查输入；执行还必须同时指定 `--execute` 和 `BETALAB_DEMO_COMPUTE_ENABLED=1`，产物写到上游独立运行目录，不调用 Trial2 或技巧比较。这两个入口支持身高与模板比例，不支持独立输入臂展；网页实时生成继续关闭，待 worker 接入及验证。
+**历史离线入口（本地网页生成已由§14接入）：** `backend.compute.demo_algorithm` 是对固定版本 CIS5810 `trial1_refinement_pipeline` 和 `full_sequence_pipeline` 的本地离线适配入口，尚不是新增网页计算 worker。两个输入加载器均已通过本地核查，没有执行求解。默认只检查输入；执行还必须同时指定 `--execute` 和 `BETALAB_DEMO_COMPUTE_ENABLED=1`，产物写到上游独立运行目录，不调用 Trial2 或技巧比较。这两个入口支持身高与模板比例，不支持独立输入臂展；这个旧 CLI 仍独立保留；新增网页 worker 见§14。
 
 ```sh
 # 使用科学计算 Python；以下仅核查输入，不运行求解器。
@@ -495,3 +508,53 @@ backend/.venv/bin/python -m backend.db.demo_catalog demo/showcase.local.json
 本地（Git 忽略，不推送）的 `docs/archive/documentation-2026-11-19.zip` 归档包包含此前全部23份文档：README.txt、实施计划、Yiru日志、backend/local-server说明及15份compute文档。ZIP内的 `MANIFEST.json` 记录原始路径和逐文件 SHA-256。归档包 SHA-256：`1288612b30634c28fe4189432c341cd8e97dd16712a9cb6f8e265455cc4b469a`。查看历史时解压至独立目录，避免覆盖本手册。原文和作者记录保留；历史描述不作为当前操作指引。
 
 两种语言应同时维护。操作说明集中在这里，schema 留在现有机器可读目录，详细运行证据保存在私有/本地产物存储中。后续更新不再为每个阶段另建 README。
+
+<a id="local-generation"></a>
+## 14. 三个准备案例的本地个性化生成
+
+本地 Generate 现在调用 **[CIS5810 Beta_Translator](https://github.com/IlinoisZiwei/Beta_Translator)**（`ff85726da2fbbd2616c409b01d6c03833ab62ce9`）重新计算，而不是复制已保存的 demo。Trial1、Corner Study / Trial2、Trial3 通过原视频 SHA-256 识别。GitHub Pages 继续只提供免登录预生成播放；旧 demo 仍可单独查看和保存。
+
+### 范围与执行
+
+- `live_cases.py` 核查三个输入加载器，把输入哈希、来源版本、标定和迭代预算保存在私有 `data/compute/live-cases.json`；这个准备步骤不运行求解。科学输入变化后需重新准备，旧请求会因版本过期被拒绝。
+- `prepared_job.py` 调用上游 `BodyModel`，计算**全部原始帧**，只运行 `steady` 一个候选，不比较技巧。Trial2 复用 `fit_trial2` 在独立项目中使用 14.3 cm 网格和相对竖直 62°/20°，对应已确认的相对水平 28°/70°。历史 Trial2 诊断和上游文件不覆盖。Trial1/3 保留各自的场景假设。
+- 身高缩放模板尺寸；臂展独立调整上臂、前臂和手部尺寸。肩宽加双侧完整手臂长度必须等于输入臂展。其余身体比例、质量和能力参数仍是假设，不代表全身扫描或本人力量测量。
+- 复用现有队列、单 worker、幂等、实时源视频权限检查、重试、通知、私有产物哈希和播放校验。准备好的观测明确使用 `prepared:trialN` 引用，不伪造已完成的分析任务；清单不能替代访问权限，每次请求仍核查原视频。
+- 每次 Generate 都创建新计算任务。已有结果可从 My Skeletons 重开，无需再算；未启用自动结果缓存。预生成 demo 与这两种操作独立。
+- 任务成功只表示计算与导出完成。未收敛或约束未通过的结果仍是诊断，不能成为合格攀爬建议；物理验证始终为 false。结果保存新视频、轨迹、实际身体参数、指标、约束、求解诊断和来源。
+
+### 本地启动
+
+1. 使用固定版本 CIS5810 工程和 Python 3.12 科学环境，并具备 `backend/requirements.txt` 依赖。如果科学环境仍用于课程，可另建 Python 3.12 venv 安装后端依赖，通过本地 `.pth` 引用源 venv 的 `lib/python3.12/site-packages`，避免修改课程环境。此方式依赖源环境继续存在，不是独立可迁移安装。
+2. 本地 `.env` 设置 `BETA_TRANSLATOR_ROOT`、`BETA_TRANSLATOR_PYTHON`、`COMPUTE_MODE=real`、`BETALAB_DEMO_COMPUTE_ENABLED=1`，配置数据库和实际前端 origin。应用迁移，并用本地 showcase 配置准备现有演示目录。凭据与媒体继续不进入 Git。
+3. 用科学解释器准备清单（替换成实际绝对路径）：
+
+   ```sh
+   /path/to/scientific/python -m backend.compute.live_cases --source /path/to/Beta_Translator --iterations 15
+   backend/.venv/bin/python -m backend.compute.preflight run
+   ```
+
+   `preflight run` 检查依赖、来源、案例清单和数据库迁移，通过后启动 worker。另开终端，用后端环境执行 `python -m uvicorn backend.app:app --host 127.0.0.1 --port 8788`；前端执行 `npm run dev -- --host 127.0.0.1 --port 5173`。
+4. 登录后，从 Community 或路线打开准备好的案例，选择 Generate beta，填写身高臂展，点击 Generate my skeleton。查看预生成示例、保存 demo 是独立操作。My Skeletons 显示排队与处理耗时，完成后通过通知打开新结果。
+
+完整身体任务使用单独的 `PREPARED_COMPUTE_TIMEOUT_SECONDS`，默认14,400秒；原 Trial2 诊断超时不变。清单中的迭代预算控制计算量，不代表正确性。队列中或运行中的任务会受清单版本变化影响，所以修改预算前应等待队列清空。两次迭代适合接入验收，必须标明有限预算诊断，不能视为质量验收。不同预算、机器不能直接承诺历史运行时间。
+
+### 验证与后续工作
+
+本机全视频验收（2026-11-29）使用 **165 cm 身高／168 cm 臂展、两轮优化**。这些结果来自新的实际求解，没有复制保存的 demo。下表耗时包括求解和导出，不含排队：
+
+| 案例 | 原始帧数／fps | 处理耗时 | 浏览器验收 | 模型质量 |
+| --- | --- | --- | --- | --- |
+| Trial1 | 417／30 | 256.8 秒（4分17秒） | 播放、刷新重开和通知通过 | 未收敛；基线失败 |
+| Corner Study／Trial2 | 976／30 | 946.6 秒（15分47秒） | 重试、播放、刷新重开和通知通过 | 未收敛；基线失败 |
+| Trial3 | 503／30 | 505.5 秒（8分26秒） | 播放、刷新重开和通知通过 | 未收敛；基线失败 |
+
+Trial2 初次失败是因为上游加载器把中间墙相对竖直的角度限制在55°以内。新 worker 现在使用 BetaLab 已有的确认角度适配器处理62°／20°，不改上游限制或历史诊断。失败任务仍保留在历史中，重试已完成。队列清空后，本地清单已恢复为**未来请求默认15轮**；此次验收没有测量或验证该预算下的耗时与质量，已保存的三个新结果仍为上述两轮诊断。
+
+回归证据：94项普通后端测试通过（11月30日复查中43项按环境跳过），16项前端／构建测试、TypeScript和生产构建通过。另行通过2项真实科学测试、渲染测试、旧demo浏览器流程和拦截请求的UI重试测试。后者确认丢失响应后复用幂等键、再次主动Generate使用新请求；设置 `BETALAB_TEST_LIVE_UI=1` 可运行 `test_live_ui_requests.py`，不会启动求解。全视频验收记录保存在被忽略的 `backend/compute/runs/live-check/acceptance.json`。
+
+`npm run check` 运行 TypeScript 和前端／构建回归。后端使用 `BETALAB_TEST_DB=1 backend/.venv/bin/python -m unittest discover -s tests/compute -v`。测试应使用与演示 worker 不同的数据库：单 worker 锁作用于整个数据库，分开 schema 仍会冲突。
+
+显式开启的 `test_live_science.py` 使用真实短区间求解比较165/168、165/180、175/180 cm，检查输出关节中的上臂长度和轨迹变化。使用科学解释器并设置 `BETALAB_TEST_LIVE_SCIENCE=1` 与 `BETA_TRANSLATOR_ROOT`。这个短测试不替代全视频浏览器验收。如需重新做全视频浏览器验收，设置 `BETALAB_TEST_LIVE_BROWSER=1` 和 `BETALAB_LIVE_CASE_INDEX=0`、`1`或`2`，在后端测试环境运行 `test_live_browser.py`；这会创建真实新任务，可能耗时很久。本机验收记录、日志和截图存于 `backend/compute/runs/live-check/`，不提交 Git。
+
+任意新上传视频仍需独立的人工核查／标定和源动作重建适配；真实技巧比较、物理可行性、跨设备人工测试仍未完成。共享产品设计、社区和日历调整需与队友协调，不属于本次算法补丁。

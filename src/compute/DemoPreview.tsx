@@ -3,6 +3,7 @@ import { api } from '../api'
 
 export type PreparedDemo = {
   video_id: string; title: string; video_url: string; target_height_cm: number;
+  live_generation_enabled?: boolean;
   target_arm_span_cm: number | null; limitations: string[]; frame_count: number; fps: number;
 }
 

@@ -1,5 +1,6 @@
 """Supervise the scientific process; publish validated artifacts atomically."""
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -9,7 +10,7 @@ import time
 from fastapi import HTTPException
 from backend.database import database
 from .contracts import Result
-from . import service, storage
+from . import service, storage, live_cases
 
 class Interrupted(RuntimeError):
     pass
@@ -40,7 +41,7 @@ def validate_source_result(source, result):
 
 
 def execute(task, worker):
-    if task['execution'].get('engine') not in (storage.ENGINE,storage.INPUT_ENGINE):
+    if task['execution'].get('engine') not in (storage.ENGINE,storage.INPUT_ENGINE,live_cases.ENGINE):
         raise HTTPException(409,'Algorithm version changed; submit a new task')
     root=storage.root()
     directory=root/'work'/str(task['id'])
@@ -53,7 +54,7 @@ def execute(task, worker):
     with database() as db:
         video=service.check_request(db,task['request'],task['owner_id'])
         source_result=None
-        if task['kind']=='generate':
+        if task['kind']=='generate' and task['execution']['engine'] != live_cases.ENGINE:
             source_result=db.execute('SELECT payload FROM compute_results WHERE task_id=%s',
                 (task['request']['source_analysis_id'],)).fetchone()['payload']
     if source_result is not None:
@@ -62,14 +63,16 @@ def execute(task, worker):
     if storage.digest(video_path)!=task['execution']['video_sha256']:
         raise HTTPException(409,'Source video changed')
     job=dict(id=str(task['id']),request=task['request'],source=str(source),storage=str(root),
-             directory=str(directory),video=str(video_path),source_result=source_result,parent_pid=os.getpid())
+             directory=str(directory),video=str(video_path),source_result=source_result,parent_pid=os.getpid(),
+             prepared=task['execution'].get('prepared'))
     request_path=directory/'job.json'
     request_path.write_text(json.dumps(job,indent=2)+'\n')
-    timeout=float(os.getenv('COMPUTE_TIMEOUT_SECONDS','1800'))
-    if timeout<=0:
+    prepared = task['execution']['engine'] == live_cases.ENGINE
+    timeout=float(os.getenv('PREPARED_COMPUTE_TIMEOUT_SECONDS','14400') if prepared else os.getenv('COMPUTE_TIMEOUT_SECONDS','1800'))
+    if not math.isfinite(timeout) or timeout<=0:
         raise ValueError('COMPUTE_TIMEOUT_SECONDS must be positive')
     with (directory/'worker.log').open('w') as log:
-        process=subprocess.Popen([str(python),'-m',('backend.compute.input_job' if task['execution']['engine']==storage.INPUT_ENGINE else 'backend.compute.real_job'),str(request_path)],
+        process=subprocess.Popen([str(python),'-m',('backend.compute.prepared_job' if prepared else 'backend.compute.input_job' if task['execution']['engine']==storage.INPUT_ENGINE else 'backend.compute.real_job'),str(request_path)],
             cwd=Path(__file__).resolve().parents[2],stdout=log,stderr=subprocess.STDOUT,start_new_session=True,
             env={**os.environ,'PYTHONUNBUFFERED':'1','MPLBACKEND':'Agg'})
         (directory/'process.json').write_text(json.dumps(dict(pid=process.pid,process_group=process.pid))+'\n')

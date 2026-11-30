@@ -404,6 +404,18 @@
   },
   "additionalProperties": false,
   "properties": {
+    "source_title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Title"
+    },
     "schema_version": {
       "const": 1,
       "default": 1,
@@ -473,6 +485,30 @@
     "updated_at": {
       "title": "Updated At",
       "type": "string"
+    },
+    "started_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Started At"
+    },
+    "finished_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Finished At"
     },
     "result": {
       "anyOf": [

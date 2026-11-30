@@ -113,7 +113,10 @@ export function CommunityCompute({ session, source, closeSource, library, openLi
     const fingerprint = JSON.stringify({ path, body })
     if (submission.current.fingerprint !== fingerprint) submission.current = { fingerprint, key: crypto.randomUUID() }
     // Keep the key after a lost response, so retrying does not queue duplicate work.
-    return api<Task>(path, { method: 'POST', body, csrf: session.csrf_token, headers: { 'Idempotency-Key': submission.current.key } })
+    const task = await api<Task>(path, { method: 'POST', body, csrf: session.csrf_token, headers: { 'Idempotency-Key': submission.current.key } })
+    // Once acknowledged, a later deliberate Generate starts a new calculation.
+    submission.current = { fingerprint: '', key: '' }
+    return task
   }
   async function generate() {
     if (!source || !reference) return
@@ -151,7 +154,7 @@ export function CommunityCompute({ session, source, closeSource, library, openLi
       <h2>My skeletons</h2><SavedDemos refresh={demoRefresh} /><h3>Computation tasks</h3><p>Personal results and background tasks. You can leave this page while generation runs.</p>
       {!tasks.length && <p>No computation tasks yet. Prepared demonstrations are listed separately above.</p>}
       {tasks.map(task => <button className="compute-row" key={task.id} onClick={() => void action(() => openTask(task.id))}>
-        {task.kind === 'generate' ? 'Personal skeleton' : 'Source analysis'} · {task.state === 'running' && task.kind === 'analyze' ? 'Analyzing' : stateLabel[task.state]}{task.is_mock && ' · Mock'}<small>{new Date(task.created_at).toLocaleString()}</small>
+        {task.kind === 'generate' ? 'Personal skeleton' : 'Source analysis'} · {task.state === 'running' && task.kind === 'analyze' ? 'Analyzing' : stateLabel[task.state]}{task.is_mock && ' · Mock'}{task.source_title && <span> · {task.source_title}</span>}<small>{new Date(task.created_at).toLocaleString()}</small>
       </button>)}
       {taskCursor && <button disabled={busy} onClick={() => void action(() => more('tasks'))}>Older tasks</button>}
       {selected && <article className="compute-result" aria-label="Selected skeleton task">
@@ -171,17 +174,18 @@ export function CommunityCompute({ session, source, closeSource, library, openLi
     </section>}
     </>)}
     {source && <div className="modal-backdrop"><section className="modal compute-modal" role="dialog" aria-modal="true" aria-label="Generate personal skeleton">
-      <h2>{demo ? 'Prepared skeleton demo' : 'Generate your skeleton'}</h2>{error && <p role="alert">{error}</p>}<p>{source.title} · {source.display_name || source.username || 'Original climber'}</p>
-      {demo ? <><DemoPlayer demo={demo} /><p>Live computation is disabled for this demonstration. Saving does not run an algorithm.</p>
+      <h2>Generate your skeleton</h2>{error && <p role="alert">{error}</p>}<p>{source.title} · {source.display_name || source.username || 'Original climber'}</p>
+      {demo && <><details><summary>View pre-generated example</summary><DemoPlayer demo={demo} /></details><p>Saving the example does not run an algorithm.</p>
         <button className="btn btn-solid" disabled={busy} onClick={() => void action(async () => {
           await api('/demo-previews/' + demo.video_id + '/save', { method: 'POST', csrf: session.csrf_token })
           if (alive.current) { setDemoRefresh(n => n + 1); closeSource(); openLibrary() }
-        })}>Save demo to My Skeletons</button></> : sourceError ? <p role="status">{sourceError}</p> : !reference ? <p>Checking source analysis…</p> : <>
+        })}>Save demo to My Skeletons</button></>}
+      {demo && !demo.live_generation_enabled ? <p>Live generation is unavailable on this server.</p> : sourceError ? <p role="status">{sourceError}</p> : !reference ? <p>Checking source analysis…</p> : <>
         <p>Original climber: {dimensions(reference.original_body)}</p>
         <p className="compute-warning">{reference.is_mock ? 'Mock analysis' : 'Diagnostic source'} · Baseline: {reference.baseline_status}. Your result will remain a diagnostic preview. Technique comparison is not enabled.</p>
         <label>Height (cm)<input type="number" min="100" max="230" value={height} onChange={e => setHeight(e.target.value)} /></label>
         <label>Arm span (cm)<input type="number" min="80" max="260" value={span} onChange={e => setSpan(e.target.value)} /></label>
-        <p>Saved privately to My Library. Access also depends on the original video's visibility.</p>
+        <p>Starts a new local calculation. This can take a long time; you can keep browsing. Saved privately to My Library. Access also depends on the original video's visibility.</p>
         <button className="btn btn-solid" disabled={busy || !validBody} onClick={() => void action(generate)}>{busy ? 'Submitting…' : 'Generate my skeleton'}</button>
       </>}
       <button className="btn btn-outline" disabled={busy} onClick={closeSource}>Close</button>

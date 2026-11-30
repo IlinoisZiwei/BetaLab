@@ -24,7 +24,7 @@ def focus_transform(joints_px, holds):
     return origin, scale
 
 
-def render(video, joints, scene, holds, labels, trusted, destination, title, progress, geometry_failed=False):
+def render(video, joints, scene, holds, labels, trusted, destination, title, progress, geometry_failed=False, diagnostic_label=None):
     camera=scene['camera']
     xyz=joints.reshape(-1,3)
     uvw=(xyz@np.asarray(camera['R']).T+np.asarray(camera['t_cm']))@np.asarray(camera['K']).T
@@ -77,7 +77,7 @@ def render(video, joints, scene, holds, labels, trusted, destination, title, pro
             image[35:575]=pane
             cv2.putText(image,'Original recording',(10,600),cv2.FONT_HERSHEY_SIMPLEX,.55,(30,30,30),1,cv2.LINE_AA)
             cv2.putText(image,title,(10,24),cv2.FONT_HERSHEY_SIMPLEX,.45,(30,30,30),1,cv2.LINE_AA)
-            cv2.putText(image,f'{frame/30:.2f}s | '+('GEOMETRY CHECK FAILED - diagnostic preview only' if geometry_failed else 'WALL-ONLY PREVIEW - ground and mechanics not checked'),
+            cv2.putText(image,f'{frame/30:.2f}s | '+(diagnostic_label or ('GEOMETRY CHECK FAILED - diagnostic preview only' if geometry_failed else 'WALL-ONLY PREVIEW - ground and mechanics not checked')),
                         (10,1174),cv2.FONT_HERSHEY_SIMPLEX,.5,(40,40,140),1,cv2.LINE_AA)
             writer.write(image)
             if frame==0:

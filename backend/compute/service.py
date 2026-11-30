@@ -6,14 +6,14 @@ from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 from backend.database import database
 from .contracts import Task, Result, Error
-from . import storage
+from . import storage, live_cases
 
 ACCESS = "(v.owner_id=t.owner_id OR v.visibility='public')"
-SELECT = 'SELECT t.*, r.payload AS result FROM compute_tasks t LEFT JOIN compute_results r ON r.task_id=t.id '
+SELECT = 'SELECT t.*, (SELECT title FROM user_videos WHERE id=t.source_video_id) AS source_title, r.payload AS result FROM compute_tasks t LEFT JOIN compute_results r ON r.task_id=t.id '
 
 def task_payload(row):
     keys = ('id','owner_id','source_video_id','kind','state','stage','is_mock','attempt','retry_of',
-            'created_at','updated_at','started_at','finished_at','error','result')
+            'created_at','updated_at','started_at','finished_at','error','result','source_title')
     data = {k: row.get(k) for k in keys}
     for key in ('id','owner_id','source_video_id','retry_of'):
         if data[key] is not None:
@@ -38,6 +38,12 @@ def check_request(db, request, owner_id):
         if request['route_id'] != video['route_id']:
             raise HTTPException(422, 'Route does not match video')
     else:
+        if request['source_analysis_id'].startswith('prepared:'):
+            spec = live_cases.prepared(db, video['id'])
+            if not spec:
+                raise HTTPException(409, 'Live prepared computation is unavailable')
+            live_cases.validate(request, spec)
+            return video
         try:
             analysis_id = UUID(request['source_analysis_id'])
         except ValueError:
@@ -61,7 +67,8 @@ def submit(request, owner_id, key, retry_of=None):
     fingerprint = hashlib.sha256(json.dumps(dict(request=request, retry_of=str(retry_of) if retry_of else None), sort_keys=True).encode()).hexdigest()
     with database() as db:
         video = check_request(db, request, owner_id)
-        if db.execute('SELECT 1 FROM demo_previews WHERE video_id=%s', (video['id'],)).fetchone():
+        spec = live_cases.prepared(db, video['id']) if request['kind']=='generate' else None
+        if not spec and db.execute('SELECT 1 FROM demo_previews WHERE video_id=%s', (video['id'],)).fetchone():
             raise HTTPException(409, 'Prepared demonstration: live computation is disabled; use the demo preview')
         # Serialize same user's key so concurrent retries cannot insert duplicates.
         db.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))', (str(owner_id)+':'+key,))
@@ -70,10 +77,17 @@ def submit(request, owner_id, key, retry_of=None):
             if old['request_hash'] != fingerprint:
                 raise HTTPException(409, 'Idempotency key already used for a different request')
             return task_payload(old), False
-        execution = storage.execution_config(video,request)
+        if spec:
+            live_cases.validate(request, spec)
+            sha = storage.digest(storage.video_path(video))
+            if sha != spec['video_sha256']:
+                raise HTTPException(409, 'Prepared video identity changed')
+            execution = dict(mode='real', engine=live_cases.ENGINE, video_sha256=sha, prepared=spec)
+        else:
+            execution = storage.execution_config(video,request)
         if execution['mode']=='real' and request['kind']=='analyze' and str(video['owner_id'])!=str(owner_id):
             raise HTTPException(404,'Only the uploader can create or correct the real source analysis')
-        if request['kind']=='generate':
+        if request['kind']=='generate' and not spec:
             analysis = db.execute('SELECT is_mock FROM compute_tasks WHERE id=%s', (request['source_analysis_id'],)).fetchone()
             if analysis['is_mock'] != (execution['mode']=='mock'):
                 raise HTTPException(409,'Source analysis and requested engine modes differ; create a new source analysis')
@@ -95,6 +109,9 @@ def source_analysis(video_id, owner_id, *, current_only=True):
     """Expose only a usable source reference, not another user's private task."""
     with database() as db:
         source(db, video_id, owner_id, lock=True)
+        spec = live_cases.prepared(db, video_id)
+        if spec:
+            return live_cases.reference(spec)
         row = db.execute(SELECT + "WHERE t.source_video_id=%s AND t.kind='analyze' AND t.state='succeeded' "
             "AND r.payload->'quality'->>'evidence'<>'insufficient' ORDER BY t.created_at DESC,t.id DESC LIMIT 1",
             (video_id,)).fetchone()

@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
 from backend.auth import current_session
 from backend.database import database
-from . import service
+from . import service, live_cases
 from .media import stream_artifact
 
 router = APIRouter(prefix='/api/demo-previews', tags=['demo'])
@@ -20,7 +20,7 @@ def lookup(db, video_id, user_id):
 def public_payload(payload, video_id):
     return {**{k: v for k, v in payload.items() if k != 'artifacts'},
             'video_id': str(video_id), 'precomputed': True,
-            'live_generation_enabled': False,
+            'live_generation_enabled': live_cases.lookup(payload) is not None,
             'video_url': f'/api/demo-previews/{video_id}/media/video'}
 
 

@@ -47,10 +47,13 @@ export function ResultInsights({ task, csrf }: { task: Task | null; csrf?: strin
       {hasOriginalMoments && <video key={originalUrl} ref={originalPlayer} src={originalUrl} controls playsInline
         preload="none" aria-label="Original video for suggestion timestamps" />}
       {playable && <video key={task!.id} ref={diagnosticPlayer} controls playsInline preload="metadata" aria-label={inputOnly ? 'Input reference video' : task!.kind === 'analyze' ? 'Source analysis video' : 'Personal skeleton video'}
-        src={'/api/tasks/' + task!.id + '/artifacts/' + (result.artifacts.display_video ? 'display_video' : 'video')} onError={() => setError('Video unavailable. Check source access or reopen the result.')} />}
+        src={'/api/tasks/' + task!.id + '/artifacts/' + (result.artifacts.display_video ? 'display_video' : 'video')}
+        poster={result.artifacts.poster ? '/api/tasks/' + task!.id + '/artifacts/poster' : undefined} onError={() => setError('Video unavailable. Check source access or reopen the result.')} />}
       <details><summary>Result provenance and quality</summary><p>Source recording: {result.source_video_id}</p><p>Algorithm: {result.algorithm_version}</p>
         <p>Source analysis version: {result.source_analysis_version}</p><p>Checks performed: {result.quality.check_scope}</p>
         {result.quality.warnings.map(w => <p key={w}>{w}</p>)}
+        {!!result.artifacts.diagnostics && <p><a href={'/api/tasks/' + task!.id + '/artifacts/diagnostics'} target="_blank" rel="noreferrer">View computation checks</a></p>}
+        {!!result.artifacts['body-profile'] && <p><a href={'/api/tasks/' + task!.id + '/artifacts/body-profile'} target="_blank" rel="noreferrer">View body proportions used</a></p>}
       </details>
     </>}
     {inputOnly && <InputReview key={task!.id} taskId={task!.id} csrf={csrf} />}

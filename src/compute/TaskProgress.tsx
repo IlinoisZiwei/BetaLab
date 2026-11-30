@@ -7,6 +7,7 @@ const stages: Record<string, string> = {
   verifying_input_artifacts: 'Verifying input files', rendering_preview: 'Rendering the preview',
   queued: 'Waiting for the worker', checking_source: 'Checking source access and inputs',
   starting_algorithm: 'Starting the analysis environment', source_skeleton: 'Fitting movement across frames',
+  adapting: 'Solving movement for your body proportions',
   target_skeleton: 'Adapting movement to your measurements', preparing_inputs: 'Preparing video inputs',
   extracting_inputs: 'Finding holds, body pose and contact candidates', rendering: 'Rendering the preview',
   validating: 'Checking output quality', publishing: 'Saving results', complete: 'Finished',

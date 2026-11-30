@@ -29,7 +29,8 @@ class DemoBrowserTest(unittest.TestCase):
             page.locator('#community-video-'+case['video_id']).get_by_role('button',name='Generate beta',exact=True).click()
             dialog=page.get_by_role('dialog',name='Generate personal skeleton')
             expect(dialog).to_contain_text('Pre-generated demonstration')
-            expect(dialog.get_by_role('button',name='Generate my skeleton')).to_have_count(0)
+            # Prepared playback coexists with opt-in local generation.
+            dialog.get_by_text('View pre-generated example',exact=True).click()
             player=dialog.get_by_label('Prepared skeleton video')
             player.evaluate('(video) => video.play()')
             page.wait_for_function("() => [...document.querySelectorAll('video')].some(v => v.getAttribute('aria-label') === 'Prepared skeleton video' && v.currentTime > 0)")

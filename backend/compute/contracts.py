@@ -141,6 +141,7 @@ class Error(Model):
     retryable: bool
 
 class Task(Model):
+    source_title: str | None = None
     schema_version: Literal[1] = 1
     id: str
     owner_id: str

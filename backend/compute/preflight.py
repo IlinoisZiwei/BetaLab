@@ -65,7 +65,7 @@ def check(source=None, database_check=False):
 from importlib.metadata import version
 from beta_translator.body_reference import verify_chain
 from beta_translator.body_leg_reference import verify_leg_chain
-import cv2,numpy,scipy,pandas,matplotlib
+import cv2,numpy,scipy,pandas,matplotlib,fastapi,pydantic,psycopg
 print(json.dumps(dict(python=platform.python_version(),machine=platform.machine(),
 packages={k:version(k) for k in ['numpy','scipy','pandas','matplotlib','opencv-python']},
 arm_chain=bool(verify_chain()['rotational_chain_pass']),leg_chain=bool(verify_leg_chain()['passed']))))'''
@@ -74,6 +74,19 @@ arm_chain=bool(verify_chain()['rotational_chain_pass']),leg_chain=bool(verify_le
             record('scientific_environment',result['python'].startswith('3.12.') and result['arm_chain'] and result['leg_chain'],result)
         except (OSError,ValueError,subprocess.SubprocessError):record('scientific_environment',False,'Use the verified Python 3.12 environment; dependency or anatomy verification failed')
     else:record('scientific_environment',False,'Set BETA_TRANSLATOR_ROOT')
+    if os.getenv('BETALAB_DEMO_COMPUTE_ENABLED') == '1':
+        try:
+            from . import live_cases
+            registry = json.loads((root()/'live-cases.json').read_text())
+            if set(registry) != set(live_cases.VIDEOS):
+                raise ValueError('Prepare all three cases')
+            for trial, spec in registry.items():
+                if spec['trial'] != trial or spec['engine'] != live_cases.ENGINE or spec['source_commit'] != SOURCE_COMMIT:
+                    raise ValueError('Prepared case version mismatch')
+                live_cases.verify_files(source, spec)
+            record('live_cases', True, {k:dict(frames=v['frames'],iterations=v['iterations']) for k,v in registry.items()})
+        except (OSError, ValueError, KeyError, TypeError):
+            record('live_cases', False, 'Run backend.compute.live_cases with the scientific Python; inputs must match the saved registry')
     if database_check:
         try:
             with connect(connect_timeout=3) as db:
