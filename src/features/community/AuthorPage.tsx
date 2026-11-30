@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ApiError, type Session, type UserVideo } from "../../api"
 import { VideoThumbnail } from "../../components/Media"
-import { socialApi, type PublicProfile } from "./social"
+import { socialApi, type PublicPage, type PublicProfile } from "./social"
 
 type Props = {
   userId: string | null
@@ -19,12 +19,14 @@ const PAGE = 20
 
 /**
  * N2.8: another climber's page, reached by tapping an author or swiping right
- * on their Community video. Shows only what the server returns for anyone:
- * identity, follow counts and public videos. No management actions, saved
- * items, Want to Try, skeletons or notifications, even on your own page.
+ * on their Community video. Public videos always show on a public account; the
+ * other sections (about, climbing days, liked, saved, skeletons) come from
+ * /api/users/{id}/page and appear only when the climber shares them. No
+ * management actions, Want to Try or notifications, even on your own page.
  */
 export function AuthorPage({ userId, session, following, toggleFollow, openVideo, openMyLibrary, onExpired }: Props) {
   const [profile, setProfile] = useState<PublicProfile | null>(null)
+  const [extras, setExtras] = useState<PublicPage | null>(null)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
   const request = useRef(0)
@@ -50,7 +52,13 @@ export function AuthorPage({ userId, session, following, toggleFollow, openVideo
 
   useEffect(() => {
     setProfile(null)
+    setExtras(null)
     void load(0)
+    if (!userId) return
+    let live = true
+    // The shared sections are extras: if they fail, the page still shows the videos.
+    socialApi.page(userId).then(page => { if (live) setExtras(page) }).catch(() => undefined)
+    return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, session?.user.id])
 
@@ -66,6 +74,13 @@ export function AuthorPage({ userId, session, following, toggleFollow, openVideo
   }
 
   const name = profile.display_name || profile.username
+  // Your own page previews the public view, so the owner-only sections stay in My Page.
+  const shared = !profile.is_me && profile.account_visibility === 'public' ? extras : null
+  const about = shared?.user
+  const measurements = [
+    about?.height_cm ? `Height ${about.height_cm} cm` : '',
+    about?.arm_span_cm ? `Arm span ${about.arm_span_cm} cm` : '',
+  ].filter(Boolean)
   const isFollowing = following.includes(profile.id)
   // The server count was read with the follow state at load time; keep it in step with toggles since.
   const followers = Math.max(0, profile.follower_count + (isFollowing === profile.following ? 0 : isFollowing ? 1 : -1))
@@ -97,6 +112,12 @@ export function AuthorPage({ userId, session, following, toggleFollow, openVideo
             {isFollowing ? "Following" : "Follow"}
           </button>
         )}
+        {(about?.bio || measurements.length > 0) && (
+          <div className="author-about">
+            {about?.bio && <p>{about.bio}</p>}
+            {measurements.length > 0 && <small>{measurements.join(' · ')}</small>}
+          </div>
+        )}
       </section>
       <section className="author-videos" aria-label="Public videos">
         <h2>{profile.account_visibility === 'private' ? 'Private account' : 'Public videos'}</h2>
@@ -121,8 +142,64 @@ export function AuthorPage({ userId, session, following, toggleFollow, openVideo
             {loading ? "Loading…" : "Load more videos"}
           </button>
         )}
+      </section>
+      {shared?.calendar && (
+        <section className="author-section" aria-label="Climbing days">
+          <h2>Climbing days</h2>
+          {shared.calendar.length === 0 ? <p className="author-empty">No climbing days shared yet.</p> : (
+            <ul className="author-days">
+              {[...shared.calendar].reverse().slice(0, 12).map(day => (
+                <li key={`${day.day}-${day.gym}`}>
+                  <time dateTime={day.day}>{new Date(`${day.day}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</time>
+                  <span>{day.gym}</span>
+                  <small>{day.routes} {day.routes === 1 ? 'route' : 'routes'} · {day.attempts} {day.attempts === 1 ? 'video' : 'videos'}</small>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {shared?.likes && <CollectionSection title="Liked videos" videos={shared.likes} openVideo={openVideo} />}
+      {shared?.saves && <CollectionSection title="Saved videos" videos={shared.saves} openVideo={openVideo} />}
+      {shared?.skeletons && (
+        <section className="author-section" aria-label="Skeletons">
+          <h2>Skeletons</h2>
+          {shared.skeletons.length === 0 ? <p className="author-empty">No skeletons shared yet.</p> : (
+            <ul className="author-video-grid">
+              {shared.skeletons.map(skeleton => (
+                <li key={skeleton.id}>
+                  <video src={skeleton.content_url} controls muted playsInline preload="metadata" aria-label="Skeleton preview" />
+                  {skeleton.is_mock && <small>Demo skeleton</small>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      <section className="author-section">
         <p className="author-privacy-note">Profile sections follow the climber’s privacy settings. Private videos are never shown here.</p>
       </section>
     </main>
+  )
+}
+
+function CollectionSection({ title, videos, openVideo }: { title: string; videos: NonNullable<PublicPage['likes']>; openVideo: (video: UserVideo) => void }) {
+  return (
+    <section className="author-section" aria-label={title}>
+      <h2>{title}</h2>
+      {videos.length === 0 ? <p className="author-empty">Nothing here yet.</p> : (
+        <ul className="author-video-grid">
+          {videos.map(video => (
+            <li key={video.id}>
+              <button type="button" onClick={() => openVideo(video)} aria-label={`Play ${video.title}`}>
+                <VideoThumbnail src={video.content_url} alt={`${video.title} first frame`} />
+                <span>{video.title}</span>
+                <small>@{video.username}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }

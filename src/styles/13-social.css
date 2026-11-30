@@ -74,14 +74,24 @@ button.comment-time { cursor:pointer; }
 .author-follow:focus-visible { outline:2px solid #315fce; outline-offset:2px; }
 .author-self-note { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .author-self-note p { margin:0; color:#4b6275; font-size:14px; }
-.author-videos h2 { margin:0 0 10px; font-size:17px; }
+.author-videos h2, .author-section h2 { margin:0 0 10px; font-size:17px; }
+.author-about { grid-column:1 / -1; display:grid; gap:4px; }
+.author-about p { margin:0; color:#24384a; font-size:14px; line-height:1.45; white-space:pre-line; }
+.author-about small { color:#6a7f91; font-size:13px; }
+.author-empty { margin:0; color:#6a7f91; font-size:14px; }
+.author-days { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.author-days li { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; padding:10px 12px; border-radius:12px; background:#fff; box-shadow:0 1px 3px #0f2a4014; }
+.author-days time { font-weight:700; }
+.author-days span { color:#24384a; text-align:right; }
+.author-days small { grid-column:1 / -1; color:#6a7f91; font-size:12px; }
+.author-video-grid video { aspect-ratio:9 / 14; width:100%; border-radius:12px; background:#0f2a40; object-fit:cover; }
 .author-video-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; margin:0; padding:0; list-style:none; }
 .author-video-grid button { display:grid; gap:4px; width:100%; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .author-video-grid button > :first-child { aspect-ratio:9 / 14; width:100%; overflow:hidden; border-radius:12px; object-fit:cover; }
 .author-video-grid span { overflow:hidden; font-size:14px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
 .author-video-grid small { color:#315fce; font-size:12px; }
 .author-video-grid button:focus-visible { outline:2px solid #315fce; outline-offset:2px; border-radius:12px; }
-.author-privacy-note { margin:14px 0 0; color:#6a7f91; font-size:13px; }
+.author-privacy-note { margin:0; color:#6a7f91; font-size:13px; }
 /* Expanded composer: text on its own row, hint and Post underneath, so long hints never squeeze the text. */
 .compact-composer.is-expanded > .comment-input-wrap { flex-wrap:wrap; }
 .comment-section .compact-composer.is-expanded textarea { flex:1 0 100%; width:100%; }

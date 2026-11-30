@@ -36,7 +36,7 @@ export type PublicProfile = {
   display_name: string
   joined_at: string | null
   bio?: string
-  /** Honors account visibility and the Library profile setting. */
+  /** Honors account visibility; public videos always show on a public account. */
   account_visibility: "public" | "private"
   is_me: boolean
   follower_count: number
@@ -46,6 +46,21 @@ export type PublicProfile = {
   videos: (UserVideo & { username: string; display_name: string })[]
   limit: number
   offset: number
+}
+
+type CollectedVideo = UserVideo & { username: string; display_name: string; collected_at: string }
+
+/**
+ * GET /api/users/{id}/page (A's endpoint; B fills likes and saves): the sections a
+ * climber shares. A section is null when its owner keeps it private.
+ */
+export type PublicPage = {
+  user: { id: string; username: string; account_visibility: "public" | "private"; display_name?: string; bio?: string
+    height_cm?: number | null; arm_span_cm?: number | null }
+  calendar: { day: string; gym: string; attempts: number; routes: number }[] | null
+  likes: CollectedVideo[] | null
+  saves: CollectedVideo[] | null
+  skeletons: { id: string; created_at: string; is_mock: boolean; content_url: string }[] | null
 }
 
 export const COMMENT_MAX = 500
@@ -107,6 +122,7 @@ export const socialApi = {
     api<{ following: boolean; follower_count: number }>(`/users/${encodeURIComponent(userId)}/follow`, { method: following ? "PUT" : "DELETE", csrf }),
   profile: (userId: string, offset = 0, limit = 20) =>
     api<PublicProfile>(`/users/${encodeURIComponent(userId)}/profile?limit=${limit}&offset=${offset}`),
+  page: (userId: string) => api<PublicPage>(`/users/${encodeURIComponent(userId)}/page`),
   wantedRoutes: () => api<{ items: { route_id: string; created_at: string }[] }>("/me/wanted-routes"),
   setWanted: (routeId: string, wanted: boolean, csrf: string) =>
     api<{ wanted: boolean }>(`/routes/${encodeURIComponent(routeId)}/want`, { method: wanted ? "PUT" : "DELETE", csrf }),

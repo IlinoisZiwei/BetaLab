@@ -434,12 +434,33 @@ def my_social_stats(session=Depends(current_session)):
 
 # --------------------------------------------------------- author page (N2.8)
 
+def collection_videos(db, table, owner_id, viewer_id, limit=50):
+    """Uploaded videos an account liked or saved (table video_likes / saved_videos),
+    newest first, limited to videos the viewer may see. Bundled samples are left out:
+    they are the same for everyone and carry no author."""
+    assert table in ('video_likes', 'saved_videos')
+    rows = db.execute(
+        f'SELECT v.*, u.username, u.display_name, c.created_at AS collected_at FROM {table} c '
+        'JOIN user_videos v ON v.id = social_video_uuid(c.video_id) JOIN users u ON u.id = v.owner_id '
+        "WHERE c.user_id = %(owner)s AND (v.owner_id = %(viewer)s OR v.visibility = 'public') "
+        'ORDER BY c.created_at DESC, v.id LIMIT %(limit)s',
+        {'owner': owner_id, 'viewer': viewer_id, 'limit': limit}).fetchall()
+    items = []
+    for row in rows:
+        item = video_dict(row)
+        item.update(username=row['username'], display_name=row['display_name'],
+                    collected_at=row['collected_at'].isoformat())
+        items.append(item)
+    return items
+
+
 @router.get('/api/users/{user_id}/profile')
 def public_profile(user_id: str, limit: int = 20, offset: int = 0, session=Depends(current_session)):
     """What anyone signed in may see of an account: identity, follow counts and public videos.
 
-    Honors A's account and Library visibility, including when previewed by the
-    owner. Extended calendar/collection data remains on the /page endpoint.
+    Honors A's account visibility, including when previewed by the owner. Public
+    videos are always listed on a public account; Library visibility only governs
+    the extended collections on the /page endpoint (N1.2).
     """
     page_args(limit, offset)
     with database() as db:
@@ -459,7 +480,7 @@ def public_profile(user_id: str, limit: int = 20, offset: int = 0, session=Depen
             "FROM user_videos v JOIN users u ON u.id = v.owner_id WHERE v.owner_id = %s AND v.visibility = 'public' "
             'ORDER BY v.created_at DESC, v.id LIMIT %s OFFSET %s', (user_id, limit, offset)).fetchall()
     hidden = user['account_visibility'] == 'private'
-    if hidden or not user['library_visible']:
+    if hidden:
         rows = []
     videos = []
     for row in rows:
@@ -473,6 +494,6 @@ def public_profile(user_id: str, limit: int = 20, offset: int = 0, session=Depen
         'joined_at': None if hidden else user['created_at'].isoformat(), 'account_visibility': user['account_visibility'],
         'is_me': user['id'] == session['id'],
         'follower_count': 0 if hidden else counts['followers'], 'following_count': 0 if hidden else counts['following'],
-        'following': counts['followed'], 'public_video_count': counts['videos'] if not hidden and user['library_visible'] else 0,
+        'following': counts['followed'], 'public_video_count': 0 if hidden else counts['videos'],
         'videos': videos, 'limit': limit, 'offset': offset,
     }

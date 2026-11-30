@@ -281,6 +281,34 @@ class SocialTest(unittest.TestCase):
         self.assertEqual(self.bob.get('/api/users/not-a-uuid/profile').status_code, 404)
         self.assertEqual(self.anonymous.get(f'/api/users/{self.alice_id}/profile').status_code, 401)
 
+    def test_author_page_lists_likes_and_saves_the_viewer_may_see(self):
+        public = self.make_video(self.alice_id)
+        private = self.make_video(self.alice_id, 'private')
+        for video in (public, 'preset-beta-b1'):
+            self.carol.put(f'/api/videos/{video}/like')
+            self.carol.put(f'/api/videos/{video}/save')
+        from backend.database import database
+        carol_id = self.carol.get('/api/auth/me').json()['user']['id']
+        with database() as db:   # carol liked alice's video before it turned private
+            db.execute("INSERT INTO video_likes(user_id, video_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                       (carol_id, private))
+        url = f'/api/users/{carol_id}/page'
+        hidden = self.bob.get(url).json()
+        self.assertIsNone(hidden['likes'])   # Library off by default
+        self.assertIsNone(hidden['saves'])
+        self.carol.patch('/api/profile/privacy', json={'account_visibility': 'public', 'calendar_visible': False,
+                                                       'library_visible': True, 'likes_visible': True, 'saves_visible': True})
+        try:
+            shown = self.bob.get(url).json()
+            self.assertEqual([v['id'] for v in shown['likes']], [public])   # no sample, no private video
+            self.assertEqual([v['id'] for v in shown['saves']], [public])
+            self.assertEqual(shown['likes'][0]['username'], 'phase2alice')
+            self.assertIn(private, [v['id'] for v in self.alice.get(url).json()['likes']])  # owner of the video
+        finally:
+            self.carol.patch('/api/profile/privacy', json={'account_visibility': 'public', 'calendar_visible': False,
+                                                           'library_visible': False, 'likes_visible': False,
+                                                           'saves_visible': False})
+
     def test_wanted_routes_round_trip(self):
         self.assertEqual(self.bob.put('/api/routes/test-route/want').json(), {'wanted': True})
         self.assertEqual(self.bob.put('/api/routes/test-route/want').json(), {'wanted': True})

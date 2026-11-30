@@ -34,8 +34,10 @@ class ProfileSettingsTest(unittest.TestCase):
         db_support.upload_sample(self)
         url=f'/api/users/{self.alice_id}/page'
         hidden=self.bob.get(url).json()
-        self.assertEqual(hidden['videos'],[])
-        self.assertIsNone(hidden['calendar'])
+        # Public videos always show on a public account; Library visibility only hides collections.
+        self.assertIn(self.video_id,[v['id'] for v in hidden['videos']])
+        for key in ('calendar','likes','saves','skeletons'):
+            self.assertIsNone(hidden[key])
         self.assertNotIn('height_cm',hidden['user'])
         flags=dict(account_visibility='public',calendar_visible=True,measurements_visible=True,library_visible=True,likes_visible=True,saves_visible=True,skeletons_visible=True)
         self.assertEqual(self.alice.patch('/api/profile/privacy',json=flags).status_code,200)
@@ -44,6 +46,7 @@ class ProfileSettingsTest(unittest.TestCase):
         self.assertTrue(visible['calendar'])
         self.assertIn('height_cm',visible['user'])
         self.assertEqual(visible['likes'],[])
+        self.assertEqual(visible['saves'],[])
         self.alice.patch('/api/videos/'+self.video_id,json={'visibility':'private'})
         revoked=self.bob.get(url).json()
         self.assertEqual(revoked['videos'],[])
@@ -59,7 +62,8 @@ class ProfileSettingsTest(unittest.TestCase):
     def test_merged_author_endpoint_honors_profile_and_library_privacy(self):
         db_support.upload_sample(self)
         url=f'/api/users/{self.alice_id}/profile'
-        self.assertEqual(self.bob.get(url).json()['videos'], [])
+        # Library visibility no longer hides public videos (N1.2).
+        self.assertIn(self.video_id,[v['id'] for v in self.bob.get(url).json()['videos']])
         flags=dict(account_visibility='public',calendar_visible=False,library_visible=True)
         self.alice.patch('/api/profile/privacy',json=flags)
         self.assertIn(self.video_id,[v['id'] for v in self.bob.get(url).json()['videos']])

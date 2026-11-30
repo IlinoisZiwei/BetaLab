@@ -103,7 +103,8 @@ class VisibilityMatrixTest(unittest.TestCase):
             shown = self.bob.get(url).json()
             self.assertIn(self.ids[PUBLIC], [video['id'] for video in shown['videos']])
             self.alice.patch('/api/profile/privacy', json=hidden_library)
-            self.assertEqual(self.bob.get(url).json()['videos'], [])
+            # Library visibility only governs collections; public videos stay listed (N1.2).
+            self.assertIn(self.ids[PUBLIC], [video['id'] for video in self.bob.get(url).json()['videos']])
             self.assertEqual(self.bob.get(public_video).status_code, 200)
             self.alice.patch('/api/profile/privacy', json=private_account)
             hidden = self.bob.get(url).json()
