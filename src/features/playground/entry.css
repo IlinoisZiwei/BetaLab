@@ -1,0 +1,47 @@
+.route-playground-entry {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  width:100%;
+  margin:16px 0 8px;
+  padding:16px;
+  border:1px solid #d5dcd2;
+  border-radius:14px;
+  background:#edf1e9;
+  color:#355849;
+  text-align:left;
+  cursor:pointer;
+  font:inherit;
+}
+.gallery-play-badge {
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: #e4ecdd;
+  color: #355849;
+  font-size: 10px;
+  font-weight: 600;
+}
+.route-playground-entry>span:first-child {
+  font-size:27px;
+}
+.route-playground-entry>span:last-child {
+  margin-left:auto;
+  font-size:20px;
+}
+.route-playground-entry strong {
+  font-size:14px;
+}
+.route-playground-entry small {
+  display:block;
+  font-size:11px;
+  margin-top:4px;
+  line-height:1.4;
+  color:#677b70;
+}
+.route-playground-entry:hover {
+  background:#e4ecdd;
+}
+.route-playground-entry:focus-visible {
+  outline:3px solid #e19145;
+  outline-offset:3px;
+}

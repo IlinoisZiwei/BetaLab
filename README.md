@@ -4,7 +4,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-A mobile-first climbing prototype built with React, TypeScript, Vite, FastAPI and PostgreSQL. This handbook describes the **implementation and local integration notes updated November 30, 2026**; this does not imply that the deployed site includes every feature. It replaces the separate phase reports and handoff guides; their originals remain in a local-only archive, excluded from Git commits and pushes.
+A mobile-first climbing prototype built with React, TypeScript, Vite, FastAPI and PostgreSQL. This handbook describes the **implementation and local integration notes updated December 3, 2026**; this does not imply that the deployed site includes every feature. It replaces the separate phase reports and handoff guides; their originals remain in a local-only archive, excluded from Git commits and pushes.
 
 ## Contents
 
@@ -22,6 +22,7 @@ A mobile-first climbing prototype built with React, TypeScript, Vite, FastAPI an
 12. [Responsibilities and next steps](#next)
 13. [References and version history](#history)
 14. [Local prepared-case generation](#local-generation)
+15. [Interactive climbing playground](#climbing-playground)
 
 <a id="overview"></a>
 ## 1. Project overview
@@ -57,7 +58,7 @@ BetaLab-github/
 ├── README.md / README.zh-CN.md   English handbook and matching Chinese edition
 ├── src/                         Main React application and shared API client
 │   ├── app/                     Pages, session/navigation hooks and coordination
-│   ├── features/                Catalog, comments and video hooks / video reducer
+│   ├── features/                Catalog, comments, videos and isolated climbing playground
 │   ├── components/              Shared controls and media components
 │   ├── styles/                  Main UI styles in preserved cascade order
 │   ├── compute/                 Task, upload, input review and results UI
@@ -583,3 +584,34 @@ To reproduce: run `test_prepared_moments.py` with the scientific interpreter and
 | B4.1 result presentation | Examples, real model diagnostics, provenance and timestamp contracts connected | Real technique suggestions/comparison; not claimed complete |
 
 Arbitrary new uploads still require their own reviewed/calibrated inputs and a reconstruction adapter. True technique comparison, physical validity and cross-device human evaluation remain outside this integration. Shared product redesign and social/calendar changes belong with the team, not this algorithm patch.
+
+<a id="climbing-playground"></a>
+## 15. Interactive climbing playground — December 3
+
+Open **Go Climbing → either gym → All routes → a route marked Playground → Try this climb**. The route opens a full-screen phone playground or a larger desktop dialog. Drag a hand/foot to a marked hold, or select a limb and tap a hold (Enter/Space also works). Other grips stay attached while the body follows. A reachable grip snaps into place; an unreachable one restores the previous pose. Undo, reset, release, falling/recovery and a hand reaching the finish flag are supported. Closing returns to the same route. Progress lasts only while this playground is open.
+
+The first **ten route cards in each gym’s current default catalog order** are playable, plus the original Blue · 7520: **21 levels total**. Filtering grades does not reassign levels. The supported cards are:
+
+| Gym | First ten cards |
+| --- | --- |
+| Movement Fishtown | Trial 1 and Trial 3 Demo Studies; 7518 Black Rails, Blue, Green, Red, Teal and Yellow; 7519 Black and Green |
+| Gym B | 7759 Blue, Maroon, Orange, Pink, Red and Yellow; 7760 Blue, Green, Maroon and Pink |
+
+Each level reuses its existing wall image with manually reviewed contact locations, starting grips and a camera framing that fits the line. Large rails/volumes can have multiple marked contact locations. The two demo cases use their existing authenticated wall-image endpoints; private photos are not copied into public assets. A missing/denied image disables play and shows a retry explanation. Image coordinates and radii are scaled together, so markers remain on the photographed holds; the game scale is selected per level, not inferred from physical measurements. Some images show only part of a route, so the flag marks a **practice finish**, not a verified real-world top. Unmarked routes have no playground entry.
+
+Start/finish and character proportions remain **game settings**, not verified route rules or the user’s body profile. The route page retains its full photo. This 2D model has fixed segment lengths, joint-angle/bend-direction limits, gravity and a mild supported-posture bias; it does not assess physical feasibility or climbing technique. Beta Translator, upload analysis, the three prepared demonstrations and real generation are unchanged.
+
+The game uses elbow interior angles of **30–170°** and knee interior angles of **40–170°** (180° means straight). A cosine-rule reach bound and a consistent two-bone IK branch enforce both angle and bend direction; they replace the earlier minimum-extension check. The torso has twice the endpoint mass for constraint corrections. Gentle downward acceleration is 0.55 game units per fixed 60 Hz step squared, with 0.95 velocity damping; these are game units, not a calibrated acceleration. Attached grips remain pinned, free limbs fall, and unsupported bodies receive no upright bias. Grip acceptance checks angles as well as segment lengths. Some reaches now require moving a foot first. Settings are centralized in `physics.ts`; no scientific solver or user measurements are involved.
+
+Implementation lives in `src/features/playground/`: `level.ts` defines shared types; `levels.ts` contains the 21 image/contact configurations; one position-based solver and React/SVG dialog serve all levels. Styles stay scoped. Every scene/snapshot holds its own level, and the dialog is keyed by route to prevent state leaking between walls. The dialog is lazy-loaded from `RoutePage`; no new dependency, copied photo, API, database table or account setting is added. Interaction inspiration: [Klifur by Torfi](https://torfi.itch.io/klifur). General solver reference: [Müller et al., Position Based Dynamics](https://matthias-research.github.io/pages/publications/posBasedDyn.pdf). Character graphics and game code are original; no Klifur code/assets are bundled.
+
+Validation covers pinned grips, bounded limb lengths, angle limits and bend sides (including folded, overstretched and reversed inputs), gravity/free fall, unreachable moves, a complete solution for every level, falls, independent undo snapshots, invalid inputs and hand-only finishes. The opt-in browser check covers desktop and phone viewports, actual mouse/touch drags, keyboard control, undo/reset, completion, all 20 requested route entries at both viewport sizes, correct images/markers, cross-route reset, private-image errors, focus restoration and zero gameplay API writes:
+
+```sh
+node --test tests/frontend/playground*.test.ts
+BETALAB_PLAYGROUND_BROWSER=1 python -m unittest tests.compute.test_playground_browser -v
+```
+
+Run the browser check from an environment with Playwright against the local app and ignored showcase account config; optional `BETALAB_REHEARSAL_URL` selects the local/LAN origin and `BETALAB_PLAYGROUND_ACCOUNT` selects an existing local account-config path. Screenshots stay in ignored `backend/compute/runs/ta-rehearsal/playground/`. Viewport/touch-emulation tests do not replace a physical-phone playtest. Game code is included in this repository. Account configuration, backups, private wall images and local test artifacts are excluded from this commit.
+
+Verified locally: 50 frontend/build tests, TypeScript and the production build pass. The level suite checks all 21 starts and complete solutions, angle/length limits, independent resets, catalog coverage and image paths. Browser regression passes for all 20 requested cards at 1280 px and 390 px, including missing/private-image errors, and for the original Blue · 7520 mouse/touch solution and keyboard controls. No gameplay API writes were observed.

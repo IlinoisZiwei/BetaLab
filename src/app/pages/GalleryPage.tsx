@@ -1,3 +1,4 @@
+import { playgroundLevel } from "../../features/playground/levels"
 import { ChallengeCard } from "../../features/challenges/ChallengeCard"
 import { photoRoute } from "../../data/routePhotos"
 import { RouteBookmark } from "../../features/catalog/RouteBookmark"
@@ -143,6 +144,7 @@ export function GalleryPage({
                 <b>{route.name}</b>
                 <span className="gallery-route-meta">
                   <span className="gallery-grade">{route.grade}</span>
+                  {playgroundLevel(route.id) && <span className="gallery-play-badge">Playground</span>}
                   {uploadedRouteIds.has(route.id) && <span className="route-uploaded-label">Video uploaded</span>}
                 </span>
                 {route.archived && route.showArchiveBadge !== false && (

@@ -1,10 +1,14 @@
+import { lazy, Suspense, useCallback, useState } from "react"
 import { RouteBookmark } from "../../features/catalog/RouteBookmark"
 import { photoRoute } from "../../data/routePhotos"
+import { playgroundLevel } from "../../features/playground/levels"
+import "../../features/playground/entry.css"
 
 import { AppButton, MediaImage, VideoThumbnail } from "../shared"
 import type { AppController } from "../useAppController"
 
 type Props = AppController["pages"]["routeScreen"]
+const ClimbPlayground = lazy(() => import("../../features/playground/ClimbPlayground"))
 
 export function RoutePage({
   selectedGym,
@@ -18,6 +22,9 @@ export function RoutePage({
   challengeError,
   completeChallenge,
 }: Props) {
+  const [playing, setPlaying] = useState(false)
+  const closePlayground = useCallback(() => setPlaying(false), [])
+  const level = playgroundLevel(selectedRoute.id)
   return (
     <main className="screen with-header route-detail-page">
       <div className="route-detail-heading">
@@ -62,6 +69,14 @@ export function RoutePage({
           onToggle={() => void toggleWanted(selectedRoute.id)}
         />
       </div>
+      {level && <>
+        <button className="route-playground-entry" type="button" onClick={() => setPlaying(true)}>
+          <span aria-hidden="true">↗</span>
+          <span><strong>Try this climb</strong><small>Move the climber. Find your own way up.</small></span>
+          <span aria-hidden="true">→</span>
+        </button>
+        {playing && <Suspense fallback={<p role="status">Opening playground…</p>}><ClimbPlayground key={level.routeId} level={level} gym={selectedGym} name={selectedRoute.name} grade={selectedRoute.grade} onClose={closePlayground} /></Suspense>}
+      </>}
       <button
         className="add-attempt-card"
         type="button"
