@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { AttemptRecord, routes, AppButton, routeLabel, routeMedia, MediaImage, VideoThumbnail } from "../shared"
+import { AttemptRecord, routes, AppButton, routeLabel, routeMedia, VideoThumbnail } from "../shared"
 import type { AppController } from "../useAppController"
 
 type Props = AppController["pages"]["libraryScreen"] & { computeContent?: ReactNode; pageIntro?: ReactNode }
@@ -19,8 +19,6 @@ export function LibraryPage({
   setWorkspaceEntry,
   setWorkspaceSource,
   go,
-  libraryItems,
-  openRoute,
   savedVideos,
   openSavedSample,
   setManageMode,
@@ -28,9 +26,10 @@ export function LibraryPage({
   return (
     <main className="screen with-header library-page">
       {pageIntro}
-      <div className="tabs library-tabs">
+      <nav className="tabs library-tabs" aria-label="My Library collections">
         <button
           className={libraryTab === "attempts" ? "active" : ""}
+          aria-pressed={libraryTab === "attempts"}
           type="button"
           onClick={() => setLibraryTab("attempts")}
         >
@@ -38,20 +37,14 @@ export function LibraryPage({
         </button>
         <button
           className={libraryTab === "saved" ? "active" : ""}
+          aria-pressed={libraryTab === "saved"}
           type="button"
           onClick={() => setLibraryTab("saved")}
         >
           Saved Beta
         </button>
-        <button
-          className={libraryTab === "wanted" ? "active" : ""}
-          type="button"
-          onClick={() => setLibraryTab("wanted")}
-        >
-          Want to Try
-        </button>
-        <button className={libraryTab === "skeletons" ? "active" : ""} type="button" onClick={() => setLibraryTab("skeletons")}>My Skeletons</button>
-      </div>
+        <button className={libraryTab === "skeletons" ? "active" : ""} aria-pressed={libraryTab === "skeletons"} type="button" onClick={() => setLibraryTab("skeletons")}>My Skeletons</button>
+      </nav>
       {libraryTab === "skeletons" && computeContent}
       {libraryTab === "attempts" && (
         <section className="library-history gym-attempt-groups">
@@ -226,106 +219,47 @@ export function LibraryPage({
           )}
         </section>
       )}
-      {(libraryTab === "saved" || libraryTab === "wanted") && (
+      {libraryTab === "saved" && (
         <div className="library-list">
-          {libraryItems.map((item) => (
+          {savedVideos.map((video) => (
             <button
               type="button"
-              key={item.id}
+              key={video.id}
               onClick={() => {
-                if (item.target === "route") {
-                  const route = catalogRoutes.find((route) => route.id === item.id) ??
-                    routes.find((route) => route.id === item.id)
-                  if (route) openRoute(route)
-                } else if (item.target === "video") {
-                  const video = myVideos.find((entry) => entry.id === item.id)
-                  const route =
-                    catalogRoutes.find((entry) => entry.id === item.routeId) ??
-                    catalogRoutes[0]
-                  if (video && route) {
-                    setSelectedRoute(route)
-                    setSelectedGym(route.gym)
-                    setActiveAttemptId(video.id)
-                    setHasAttempt(true)
-                    setWorkspaceEntry("attempt")
-                    setWorkspaceSource(video.title)
-                    go("workspace")
-                  }
-                } else if (item.target === "saved") {
-                  // B2.7: a saved Community video opens in the workspace like a route Beta;
-                  // a saved bundled sample opens where it lives (Community viewer or Beta page).
-                  const video = savedVideos.find((entry) => entry.id === item.id)
-                  if (video?.is_preset_sample) {
-                    openSavedSample(video)
-                    return
-                  }
-                  const route =
-                    catalogRoutes.find((entry) => entry.id === item.routeId) ??
-                    routes.find((entry) => entry.id === item.routeId)
-                  if (video && route) {
-                    setSelectedRoute(route)
-                    setSelectedGym(route.gym)
-                    setActiveAttemptId(video.id)
-                    setHasAttempt(true)
-                    setWorkspaceEntry("attempt")
-                    setWorkspaceSource(video.title)
-                    go("workspace")
-                  }
+                if (video.is_preset_sample) {
+                  openSavedSample(video)
+                  return
                 }
+                const route = catalogRoutes.find((entry) => entry.id === video.route_id) ??
+                  routes.find((entry) => entry.id === video.route_id)
+                if (!route) return
+                setSelectedRoute(route)
+                setSelectedGym(route.gym)
+                setActiveAttemptId(video.id)
+                setHasAttempt(true)
+                setWorkspaceEntry("attempt")
+                setWorkspaceSource(video.title)
+                go("workspace")
               }}
             >
-              {item.target === "saved" ? (
-                <VideoThumbnail src={item.contentUrl} alt={`${item.label} first frame`} />
-              ) : (
-                <MediaImage
-                  routeId={
-                    item.target === "route"
-                      ? item.id
-                      : (routes.find((route) => route.name === item.label)?.id ??
-                        "r1")
-                  }
-                  wall={item.target === "route"}
-                />
-              )}
+              <VideoThumbnail src={video.content_url} alt={`${video.title} first frame`} />
               <span>
-                <b>{routeLabel(item.label)}</b>
-                <small>{item.meta}</small>
+                <b>{routeLabel(video.title)}</b>
+                <small>{video.display_name || video.username || "Community member"}{video.is_preset_sample && " · Sample"}</small>
               </span>
-              <span>→</span>
+              <span aria-hidden="true">→</span>
             </button>
           ))}
-          {libraryItems.length === 0 && (
+          {savedVideos.length === 0 && (
             <div className="library-empty">
               <span className="library-empty-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24">
-                  {libraryTab === "saved" ? (
-                    <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z" />
-                  ) : (
-                    <>
-                      <path d="m3 20 7-15 4 8 2-4 5 11H3Z" />
-                      <path d="m7 11 3 2 2-2" />
-                    </>
-                  )}
+                  <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z" />
                 </svg>
               </span>
-              <strong>
-                {libraryTab === "saved"
-                  ? "Keep a beta for later"
-                  : "Find your next climb"}
-              </strong>
-              <p>
-                {libraryTab === "saved"
-                  ? "Save a community video to revisit it here."
-                  : "Mark a route you’d like to try. It’ll be waiting here."}
-              </p>
-              <AppButton
-                variant="outline"
-                onClick={() =>
-                  go(libraryTab === "saved" ? "community" : "gyms")
-                }
-              >
-                Browse {libraryTab === "saved" ? "community" : "routes"}
-              </AppButton>
+              <strong>Keep a beta for later</strong>
+              <p>Save a community video to revisit it here.</p>
+              <AppButton variant="outline" onClick={() => go("community")}>Browse community</AppButton>
             </div>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { newestFirst, profileDistance } from "../../features/community/videoOrder"
 import { BetaVideoCard } from "../../features/community/BetaVideoCard"
 import { VideoLikeSaveButtons } from "../../features/community/VideoLikeSaveButtons"
 import { isSocialVideoId, socialVideoKey } from "../../features/community/social"
@@ -6,7 +7,8 @@ import { ResultInsights } from "../../compute/ResultInsights"
 
 import { UploadAnalysis } from "../../compute/UploadAnalysis"
 
-import { similarClimbers, betaCards, AppButton, signedDifference, MediaImage, MediaVideo, VideoThumbnail } from "../shared"
+import { AppButton, signedDifference, MediaImage, MediaVideo, VideoThumbnail } from "../shared"
+import type { CommunityFeedVideo } from "../types"
 import type { AppController } from "../useAppController"
 
 type Props = AppController["pages"]["workspaceScreen"]
@@ -60,6 +62,7 @@ export function WorkspacePage({
   setActiveTerm,
   sourceResultTask,
   routeBetaVideos,
+  presetRouteBeta,
   routeBetaLoading,
   routeBetaError,
   retryRouteBeta,
@@ -77,23 +80,17 @@ export function WorkspacePage({
   renderComments,
 }: Props) {
   const browsingBeta = workspaceEntry === "community"
-  const otherRouteBeta = routeBetaVideos.filter((video) => !hasAttempt || video.id !== activeAttemptId)
+  const allRouteBeta: CommunityFeedVideo[] = [...routeBetaVideos, ...presetRouteBeta]
+  const otherRouteBeta = allRouteBeta
+    .filter((video) => !hasAttempt || video.id !== activeAttemptId)
+    .sort((a, b) =>
+      profileDistance(session?.user ?? {}, a) - profileDistance(session?.user ?? {}, b) || newestFirst(a, b),
+    )
   const canFollowAuthor = activeVideo?.visibility === "public" && activeVideo?.owner_id !== session?.user.id
   const author = activeVideo?.display_name || activeVideo?.username || "Community member"
   const socialId = socialVideoKey(activeAttemptId)
   const publicVideo =
     hasAttempt && activeAttempt?.status.startsWith("Public") && isSocialVideoId(socialId)
-  const presetBeta = similarClimbers
-    .filter((climber) => betaCards.some((card) =>
-      card.id === climber.id && card.route === selectedRoute.name && card.gym === selectedGym,
-    ))
-    .sort((a, b) =>
-      profile.height && profile.wingspan
-        ? Math.abs(a.height - Number(profile.height)) + Math.abs(a.wingspan - Number(profile.wingspan))
-          - (Math.abs(b.height - Number(profile.height)) + Math.abs(b.wingspan - Number(profile.wingspan)))
-        : 0,
-    )
-
   return (
     <main className="screen with-header workspace workspace-flow">
       <header className="workspace-video-header">
@@ -515,20 +512,33 @@ export function WorkspacePage({
                   <AppButton variant="outline" onClick={retryRouteBeta}>Retry</AppButton>
                 </div>
               )}
-              {!routeBetaLoading && !routeBetaError && !otherRouteBeta.length && !presetBeta.length && (
+              {!routeBetaLoading && !routeBetaError && !otherRouteBeta.length && (
                 <div className="empty-state">
                   <strong>{browsingBeta ? "No community beta yet" : "No other community beta yet"}</strong>
                   <p>Public videos shared as beta for this route will appear here.</p>
                 </div>
               )}
-              {otherRouteBeta.map((video) => (
-                <BetaVideoCard
+              {otherRouteBeta.map((video) => {
+                const presetId = video.is_preset_beta ? video.id.slice("preset-beta-".length) : null
+                const author = video.display_name || video.username || "Community member"
+                const differences = [
+                  video.height_cm != null && profile.height
+                    ? `Height ${signedDifference(Math.round(video.height_cm - Number(profile.height)))} cm` : null,
+                  video.arm_span_cm != null && profile.wingspan
+                    ? `Arm span ${signedDifference(Math.round(video.arm_span_cm - Number(profile.wingspan)))} cm` : null,
+                ].filter(Boolean)
+                return <BetaVideoCard
                   key={video.id}
-                  title={video.title}
+                  title={presetId ? author : video.title}
                   summary={social[video.id]}
                   onToggle={(field) => void toggleSocial(video.id, field)}
-                  renderComments={() => renderComments(`attempt:${video.id}`)}
+                  renderComments={() => renderComments(presetId ? `beta:${presetId}` : `attempt:${video.id}`)}
                   onOpen={() => {
+                    if (presetId) {
+                      setWorkspaceBetaId(presetId)
+                      go("beta")
+                      return
+                    }
                     setActiveAttemptId(video.id)
                     setHasAttempt(true)
                     setWorkspaceEntry("attempt")
@@ -538,62 +548,21 @@ export function WorkspacePage({
                     document.querySelector(".phone-content")?.scrollTo(0, 0)
                   }}
                   thumbnail={<>
-                    <VideoThumbnail src={video.content_url} alt={`${video.title} first frame`} />
+                    {presetId ? <MediaImage routeId={selectedRoute.id} /> :
+                      <VideoThumbnail src={video.content_url} alt={`${video.title} first frame`} />}
                     <span className="beta-card-duration">
                       {Math.floor(video.duration_seconds / 60)}:
                       {String(Math.floor(video.duration_seconds % 60)).padStart(2, "0")}
                     </span>
                   </>}
                 >
-                  <span className="beta-card-measurements">By {video.display_name || video.username}</span>
+                  {!presetId && <span className="beta-card-measurements">By {author}</span>}
                   <span className="beta-card-measurements">
-                    <span>Height <strong>{video.height_cm == null ? "Not provided" : `${Math.round(video.height_cm)} cm`}</strong></span>
-                    <span>Wingspan <strong>{video.arm_span_cm == null ? "Not provided" : `${Math.round(video.arm_span_cm)} cm`}</strong></span>
+                    <span>Height <strong>{video.height_cm == null ? "Not shared" : `${Math.round(video.height_cm)} cm`}</strong></span>
+                    <span>Arm span <strong>{video.arm_span_cm == null ? "Not shared" : `${Math.round(video.arm_span_cm)} cm`}</strong></span>
                   </span>
-                  {(profile.height || profile.wingspan) && (
-                    <small className="beta-card-difference">
-                      {[
-                        video.height_cm != null && profile.height
-                          ? `Height ${signedDifference(Math.round(video.height_cm - Number(profile.height)))} cm`
-                          : null,
-                        video.arm_span_cm != null && profile.wingspan
-                          ? `Wingspan ${signedDifference(Math.round(video.arm_span_cm - Number(profile.wingspan)))} cm`
-                          : null,
-                      ].filter(Boolean).join(" · ") || "Add your measurements to compare"}
-                    </small>
-                  )}
+                  {differences.length > 0 && <small className="beta-card-difference">{differences.join(" · ")}</small>}
                 </BetaVideoCard>
-              ))}
-              {presetBeta.map((climber) => {
-                const id = socialVideoKey(climber.id)
-                return (
-                  <BetaVideoCard
-                    key={id}
-                    title={climber.name}
-                    summary={social[id]}
-                    onToggle={(field) => void toggleSocial(id, field)}
-                    renderComments={() => renderComments(`beta:${climber.id}`)}
-                    onOpen={() => {
-                      setWorkspaceBetaId(climber.id)
-                      go("beta")
-                    }}
-                    thumbnail={<>
-                      <MediaImage routeId={selectedRoute.id} />
-                      <span className="beta-card-duration">{climber.time}</span>
-                    </>}
-                  >
-                    <span className="beta-card-measurements">
-                      <span>Height <strong>{climber.height} cm</strong></span>
-                      <span>Arm span <strong>{climber.wingspan} cm</strong></span>
-                    </span>
-                    {profile.height && profile.wingspan && (
-                      <small className="beta-card-difference">
-                        Height {signedDifference(climber.height - Number(profile.height))} cm · Arm span{" "}
-                        {signedDifference(climber.wingspan - Number(profile.wingspan))} cm
-                      </small>
-                    )}
-                  </BetaVideoCard>
-                )
               })}
             </div>
           )}

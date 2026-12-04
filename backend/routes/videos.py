@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from typing import Literal
 from uuid import uuid4
 from fastapi import File, Form, UploadFile
 from ..media import ranged_file
@@ -119,6 +120,8 @@ async def upload_video(request: Request, route_id: str = Form(...), visibility: 
 @router.get('/api/videos')
 def list_videos(owned: bool = True, route_id: str | None = None, share_as_beta: bool | None = None,
                 following: bool = False, limit: int = 50, offset: int = 0,
+                sort: Literal['latest', 'profile', 'likes'] = 'latest',
+                gym_id: str | None = None, grade: str | None = None, search: str = '',
                 session=Depends(current_session)):
     if not 1 <= limit <= 100 or offset < 0:
         raise HTTPException(422, 'Invalid pagination')
@@ -127,20 +130,44 @@ def list_videos(owned: bool = True, route_id: str | None = None, share_as_beta: 
     with database() as db:
         if owned:
             rows = db.execute('SELECT * FROM user_videos WHERE owner_id=%s AND (%s::text IS NULL OR route_id=%s) '
-                              'AND (%s::boolean IS NULL OR share_as_beta=%s) ORDER BY created_at DESC LIMIT %s OFFSET %s',
+                              'AND (%s::boolean IS NULL OR share_as_beta=%s) ORDER BY created_at DESC,id DESC LIMIT %s OFFSET %s',
                               (session['id'], route_id, route_id, share_as_beta, share_as_beta, limit, offset)).fetchall()
         else:
-            rows = db.execute('SELECT v.*,u.username,u.display_name,'
-                              'CASE WHEN v.share_as_beta THEN u.height_cm ELSE NULL END AS height_cm,'
-                              'CASE WHEN v.share_as_beta THEN u.arm_span_cm ELSE NULL END AS arm_span_cm '
-                              'FROM user_videos v JOIN users u ON u.id=v.owner_id '
-                              'WHERE v.visibility=\'public\' AND (%s::text IS NULL OR v.route_id=%s) '
-                              'AND (%s::boolean IS NULL OR v.share_as_beta=%s) '
-                              'AND (NOT %s OR EXISTS (SELECT 1 FROM follows f '
-                              'WHERE f.follower_id=%s AND f.followee_id=v.owner_id)) '
-                              'ORDER BY v.created_at DESC LIMIT %s OFFSET %s',
-                              (route_id, route_id, share_as_beta, share_as_beta,
-                               following, session['id'], limit, offset)).fetchall()
+            columns = """
+                SELECT v.*, u.username, u.display_name,
+                       CASE WHEN v.share_as_beta THEN u.height_cm END AS height_cm,
+                       CASE WHEN v.share_as_beta THEN u.arm_span_cm END AS arm_span_cm
+            """
+            ordering = 'v.created_at DESC, v.id DESC'
+            ranking = []
+            if sort == 'likes':
+                columns += ", (SELECT count(*) FROM video_likes l WHERE l.video_id=v.id::text) AS like_count"
+                ordering = 'like_count DESC, ' + ordering
+            elif sort == 'profile':
+                height, span = session['height_cm'], session['arm_span_cm']
+                if height is not None and span is not None:
+                    columns += """
+                        , CASE WHEN v.share_as_beta AND u.height_cm IS NOT NULL AND u.arm_span_cm IS NOT NULL
+                               THEN abs(u.height_cm-%s) + abs(u.arm_span_cm-%s) END AS profile_distance
+                    """
+                    ranking = [height, span]
+                    ordering = 'profile_distance ASC NULLS LAST, ' + ordering
+            term = search.strip()[:120]
+            rows = db.execute(columns + """
+                FROM user_videos v JOIN users u ON u.id=v.owner_id
+                JOIN routes r ON r.id=v.route_id JOIN gyms g ON g.id=r.gym_id
+                WHERE v.visibility='public' AND (%s::text IS NULL OR v.route_id=%s)
+                  AND (%s::boolean IS NULL OR v.share_as_beta=%s)
+                  AND (NOT %s OR EXISTS (SELECT 1 FROM follows f
+                      WHERE f.follower_id=%s AND f.followee_id=v.owner_id))
+                  AND (%s::text IS NULL OR r.gym_id=%s)
+                  AND (%s::text IS NULL OR r.grade=%s)
+                  AND (%s='' OR strpos(lower(concat_ws(' ', v.title, u.display_name, u.username,
+                                                    g.name, r.name, r.grade)), lower(%s)) > 0)
+                ORDER BY """ + ordering + ' LIMIT %s OFFSET %s',
+                (*ranking, route_id, route_id, share_as_beta, share_as_beta,
+                 following, session['id'], gym_id, gym_id, grade, grade, term, term, limit, offset),
+            ).fetchall()
     items = []
     for row in rows:
         item = video_dict(row)
@@ -149,6 +176,8 @@ def list_videos(owned: bool = True, route_id: str | None = None, share_as_beta: 
             item['display_name'] = row['display_name']
             item['height_cm'] = row['height_cm']
             item['arm_span_cm'] = row['arm_span_cm']
+        if 'like_count' in row:
+            item['like_count'] = row['like_count']
         items.append(item)
     return {'items': items, 'limit': limit, 'offset': offset}
 

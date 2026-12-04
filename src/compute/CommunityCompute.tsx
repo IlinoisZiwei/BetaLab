@@ -1,4 +1,4 @@
-import { DemoPlayer, SavedDemos, type PreparedDemo } from './DemoPreview'
+import { PreparedDemoPlayer, SavedDemos, type PreparedDemo } from './DemoPreview'
 import { TaskProgress } from './TaskProgress'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, type Session } from '../api'
@@ -11,13 +11,16 @@ type Source = { source_analysis_id: string; source_analysis_version: string; is_
   original_body?: Body; baseline_status: string; quality: { warnings: string[] } }
 export type ComputeVideo = { id: string; title: string; display_name?: string; username?: string;
   is_preset_sample?: boolean; is_preset_beta?: boolean }
-type Props = { session: Session; source: ComputeVideo | null; closeSource: () => void; library: boolean; openLibrary: () => void; hideBell?: boolean; renderLibrary?: (content: ReactNode) => ReactNode }
+type Props = { session: Session; source: ComputeVideo | null; closeSource: () => void; library: boolean; openLibrary: () => void; hideBell?: boolean; renderLibrary?: (content: ReactNode) => ReactNode;
+  routeName: (id: string) => string | undefined; openRoute: (id: string) => void }
 const stateLabel: Record<string, string> = { queued: 'Queued', running: 'Generating', succeeded: 'Completed', failed: 'Failed' }
+const taskLabel = (kind?: string) => kind === 'generate' ? 'Personal skeleton' : kind === 'analyze' ? 'Video analysis' : 'Task'
 const dimensions = (body?: Body) => body ? `${body.height_cm} cm height · ${body.arm_span_cm} cm arm span (${body.provenance === 'estimated' ? 'estimated' : 'provided'})` : 'Measurements unavailable'
 
 // Mounted once per signed-in user. Tasks live on the server, independently of pages.
-export function CommunityCompute({ session, source, closeSource, library, openLibrary, hideBell, renderLibrary = content => content }: Props) {
+export function CommunityCompute({ session, source, closeSource, library, openLibrary, hideBell, renderLibrary = content => content, routeName, openRoute }: Props) {
   const [demo, setDemo] = useState<PreparedDemo | null>(null)
+  const [openedDemo, setOpenedDemo] = useState<PreparedDemo | null>(null)
   const [demoRefresh, setDemoRefresh] = useState(0)
   const [tasks, setTasks] = useState<Task[]>([])
   const [notes, setNotes] = useState<Note[]>([])
@@ -124,13 +127,26 @@ export function CommunityCompute({ session, source, closeSource, library, openLi
       source_analysis_id: reference.source_analysis_id, source_analysis_version: reference.source_analysis_version,
       target_body: { height_cm: Number(height), arm_span_cm: Number(span), provenance: 'user_input' }, compare_techniques: false })
     if (!alive.current) return
-    setTasks(old => [task, ...old.filter(t => t.id !== task.id)]); setSelected(task); closeSource(); openLibrary()
+    setTasks(old => [task, ...old.filter(t => t.id !== task.id)]); setOpenedDemo(null); setSelected(task); closeSource(); openLibrary()
   }
   async function openTask(id: string) {
+    setOpenedDemo(null)
     setSelected(null)
     const task = await api<Task>('/tasks/' + id)
     if (alive.current) { setSelected(task); openLibrary() }
   }
+  async function saveDemo(item: PreparedDemo) {
+    await api('/demo-previews/' + item.video_id + '/save', { method: 'POST', csrf: session.csrf_token })
+    if (alive.current) setDemoRefresh(version => version + 1)
+  }
+
+  function openDemo(item: PreparedDemo) {
+    setSelected(null)
+    setOpenedDemo(item)
+    closeSource()
+    openLibrary()
+  }
+
   async function more(kind: 'tasks' | 'notifications') {
     const cursor = kind === 'tasks' ? taskCursor : noteCursor
     if (!cursor) return
@@ -142,7 +158,15 @@ export function CommunityCompute({ session, source, closeSource, library, openLi
       if (alive.current) { loadedPages.current.notifications++; setNotes(old => [...old, ...page.items.filter(n => !old.some(o => o.id === n.id))]); setNoteCursor(page.next_cursor) }
     }
   }
-  const result = selected?.result
+  const visibleTasks = selected && !tasks.some(task => task.id === selected.id) ? [selected, ...tasks] : tasks
+  useEffect(() => {
+    const entryId = selected?.id ? `skeleton-task-${selected.id}` :
+      openedDemo?.video_id ? `skeleton-demo-${openedDemo.video_id}` : null
+    if (!library || !entryId) return
+    const frame = requestAnimationFrame(() => document.getElementById(entryId)?.parentElement?.scrollIntoView({ block: 'nearest' }))
+    return () => cancelAnimationFrame(frame)
+  }, [library, selected?.id, openedDemo?.video_id])
+
   const validBody = Number(height) >= 100 && Number(height) <= 230 && Number(span) >= 80 && Number(span) <= 260
   return <>
     {!hideBell && <button className="notification-bell" aria-label={`Notifications, ${unread} unread`} onClick={() => setShowNotes(true)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{unread > 0 && <span>{unread}</span>}</button>}
@@ -150,36 +174,77 @@ export function CommunityCompute({ session, source, closeSource, library, openLi
     {library && renderLibrary(<>
 
     {error && <p className="compute-error" role="alert">{error} <button onClick={() => setError('')}>Dismiss</button></p>}
-    {<section id="library-skeletons" className="compute-library" aria-label="My skeletons">
-      <h2>My skeletons</h2><SavedDemos refresh={demoRefresh} /><h3>Computation tasks</h3><p>Personal results and background tasks. You can leave this page while generation runs.</p>
-      {!tasks.length && <p>No computation tasks yet. Prepared demonstrations are listed separately above.</p>}
-      {tasks.map(task => <button className="compute-row" key={task.id} onClick={() => void action(() => openTask(task.id))}>
-        {task.kind === 'generate' ? 'Personal skeleton' : 'Source analysis'} · {task.state === 'running' && task.kind === 'analyze' ? 'Analyzing' : stateLabel[task.state]}{task.is_mock && ' · Mock'}{task.source_title && <span> · {task.source_title}</span>}<small>{new Date(task.created_at).toLocaleString()}</small>
-      </button>)}
-      {taskCursor && <button disabled={busy} onClick={() => void action(() => more('tasks'))}>Older tasks</button>}
-      {selected && <article className="compute-result" aria-label="Selected skeleton task">
-        <h3>{selected.kind === 'generate' ? 'Your skeleton' : 'Source analysis'}</h3>
-        <p data-testid="main-task-state">{selected.state === 'running' && selected.kind === 'analyze' ? 'Analyzing' : stateLabel[selected.state]}{selected.is_mock && ' · Mock task'}</p>
-        {['queued', 'running'].includes(selected.state) && <p>You can keep browsing. We will notify you when the task finishes.</p>}
-        <TaskProgress task={selected} />
-        {selected.error && <p role="alert">{selected.error.message}</p>}
-        {selected.state === 'failed' && selected.error?.retryable && <button disabled={busy} onClick={() => void action(async () => {
-          const task = await submit('/tasks/' + selected.id + '/retry', {}); if (alive.current) { setSelected(task); setTasks(old => [task, ...old]) }
-        })}>{selected.kind === 'analyze' ? 'Retry analysis' : 'Retry generation'}</button>}
-        {result && <>
-          <p>Original climber: {dimensions(result.original_body)}</p><p>Your proportions: {dimensions(result.target_body)}</p>
-          <ResultInsights csrf={session.csrf_token} key={selected.id} task={selected} />
-        </>}
-      </article>}
-    </section>}
+    <section id="library-skeletons" className="compute-library" aria-label="My skeletons">
+      <SavedDemos
+        refresh={demoRefresh}
+        opened={openedDemo}
+        busy={busy}
+        routeName={routeName}
+        openRoute={openRoute}
+        onToggle={(item) => { setSelected(null); setOpenedDemo(item) }}
+        onSave={(item) => void action(() => saveDemo(item))}
+      />
+      <h3>Your results</h3>
+      {!visibleTasks.length && <p>Generate a skeleton from a beta video to see it here.</p>}
+      {visibleTasks.map(task => {
+        const current = selected?.id === task.id ? selected : null
+        const route = task.route_id ? routeName(task.route_id) : undefined
+        return <article className="skeleton-entry" key={task.id}>
+          <button
+            type="button"
+            className="compute-row skeleton-row"
+            disabled={busy}
+            aria-expanded={!!current}
+            aria-controls={`skeleton-task-${task.id}`}
+            onClick={() => current ? setSelected(null) : void action(() => openTask(task.id))}
+          >
+            <span>
+              <strong>{task.source_title || taskLabel(task.kind)}</strong>
+              <small>{[taskLabel(task.kind), route, new Date(task.created_at).toLocaleDateString()].filter(Boolean).join(' · ')}</small>
+            </span>
+            <span className="skeleton-row-status" data-state={task.state}>{stateLabel[task.state]}</span>
+            <span aria-hidden="true">{current ? '−' : '+'}</span>
+          </button>
+          <div className="skeleton-detail" id={`skeleton-task-${task.id}`} aria-label="Selected skeleton task" hidden={!current}>
+            {current && <>
+              <p data-testid="main-task-state">
+                {current.state === 'running' && current.kind === 'analyze' ? 'Analyzing' : stateLabel[current.state]}
+                {current.is_mock && ' · Mock task'}
+              </p>
+              {['queued', 'running'].includes(current.state) && <>
+                <p>You can keep browsing. We’ll notify you when this finishes.</p>
+                <TaskProgress task={current} />
+              </>}
+              {current.error && <p role="alert">{current.error.message}</p>}
+              {current.state === 'failed' && current.error?.retryable && <button className="btn btn-outline" type="button" disabled={busy} onClick={() => void action(async () => {
+                const retry = await submit('/tasks/' + current.id + '/retry', {})
+                if (alive.current) {
+                  setSelected(retry)
+                  setTasks(old => [retry, ...old.filter(item => item.id !== retry.id)])
+                }
+              })}>{current.kind === 'analyze' ? 'Retry analysis' : 'Retry generation'}</button>}
+              {route && <button className="btn btn-outline" type="button" onClick={() => openRoute(task.route_id!)}>View route</button>}
+              {current.result?.target_body && <p>Target · {dimensions(current.result.target_body)}</p>}
+              {current.result && <ResultInsights compact csrf={session.csrf_token} key={current.id} task={current} />}
+            </>}
+          </div>
+        </article>
+      })}
+      {taskCursor && <button className="btn btn-outline" disabled={busy} onClick={() => void action(() => more('tasks'))}>Older tasks</button>}
+    </section>
     </>)}
     {source && <div className="modal-backdrop"><section className="modal compute-modal" role="dialog" aria-modal="true" aria-label="Generate personal skeleton">
       <h2>Generate your skeleton</h2>{error && <p role="alert">{error}</p>}<p>{source.title} · {source.display_name || source.username || 'Original climber'}</p>
-      {demo && <><details><summary>View pre-generated example</summary><DemoPlayer demo={demo} /></details><p>Saving the example does not run an algorithm.</p>
-        <button className="btn btn-solid" disabled={busy} onClick={() => void action(async () => {
-          await api('/demo-previews/' + demo.video_id + '/save', { method: 'POST', csrf: session.csrf_token })
-          if (alive.current) { setDemoRefresh(n => n + 1); closeSource(); openLibrary() }
-        })}>Save demo to My Skeletons</button></>}
+      {demo && <>
+        <details><summary>View pre-generated example</summary><PreparedDemoPlayer demo={demo} /></details>
+        <div className="skeleton-actions">
+          <button className="btn btn-solid" type="button" disabled={busy} onClick={() => openDemo(demo)}>View in My Skeletons</button>
+          <button className="btn btn-outline" type="button" disabled={busy} onClick={() => void action(async () => {
+            await saveDemo(demo)
+            if (alive.current) openDemo(demo)
+          })}>Save demo to My Skeletons</button>
+        </div>
+      </>}
       {demo && !demo.live_generation_enabled ? <p>Live generation is unavailable on this server.</p> : sourceError ? <p role="status">{sourceError}</p> : !reference ? <p>Checking source analysis…</p> : <>
         <p>Original climber: {dimensions(reference.original_body)}</p>
         <p className="compute-warning">{reference.is_mock ? 'Mock analysis' : 'Diagnostic source'} · Baseline: {reference.baseline_status}. Your result will remain a diagnostic preview. Technique comparison is not enabled.</p>
@@ -209,7 +274,11 @@ export function CommunityCompute({ session, source, closeSource, library, openLi
         setUnread(n => Math.max(0, n - (note.read_at ? 0 : 1)))
         await openTask(note.task_id)
         if (alive.current) setShowNotes(false)
-      })}>{note.read_at ? 'Read' : 'Unread'} · {note.event === 'task_succeeded' ? 'Task completed' : 'Task failed'}{note.is_mock && ' · Mock'}</button>)}
+      })}>
+        <strong>{taskLabel(note.task_kind ?? tasks.find(task => task.id === note.task_id)?.kind)} {note.event === 'task_succeeded' ? 'completed' : 'failed'}</strong>
+        {note.video_title && <small>{note.video_title}</small>}
+        <small>{note.read_at ? 'Read' : 'Unread'}{note.created_at && ` · ${new Date(note.created_at).toLocaleString()}`}{note.is_mock && ' · Mock'}</small>
+      </button>)}
       {noteCursor && <button disabled={busy} onClick={() => void action(() => more('notifications'))}>Older notifications</button>}
       <button onClick={() => setShowNotes(false)}>Close</button>
     </section></div>}

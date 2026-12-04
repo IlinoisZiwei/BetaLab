@@ -1,7 +1,7 @@
 /** Presentation-only classification of the existing C result contract.
  * No inference, optimization or conversion of examples into observations.
  */
-export type Note = { id: string; task_id: string; event: string; read_at: string | null; is_mock?: boolean }
+export type Note = { id: string; task_id: string; event: string; read_at: string | null; is_mock?: boolean; task_kind?: Task['kind']; video_title?: string | null; created_at?: string }
 export type Body = { height_cm: number; arm_span_cm: number; provenance: string }
 export type Moment = { id: string; kind: string; start_frame?: number | null; frame: number; end_frame: number; at_seconds: number;
   title: string; explanation: string; limb?: string | null; check_id?: string | null; media: string; gap_cm?: number | null }
@@ -12,7 +12,7 @@ export type Result = { kind: string; is_mock: boolean; source_video_id: string; 
   original_body?: Body; target_body?: Body; frame_count: number; fps: number;
   quality: { warnings: string[]; evidence: string; check_scope: string };
   suggestions: Suggestion[]; moments: Moment[]; artifacts: Record<string, unknown> }
-export type Task = { source_title?: string | null; id: string; kind: string; source_video_id: string; created_at: string; updated_at?: string; started_at?: string | null; finished_at?: string | null; state: string; stage: string;
+export type Task = { source_title?: string | null; id: string; kind: string; source_video_id: string; route_id?: string; created_at: string; updated_at?: string; started_at?: string | null; finished_at?: string | null; state: string; stage: string;
   is_mock: boolean; result?: Result; error?: { message: string; retryable: boolean } }
 
 export function classifyResult(result: Result) {

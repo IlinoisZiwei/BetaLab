@@ -220,3 +220,72 @@ html, body { overscroll-behavior-x: none; }
 .beta-card-main { cursor: pointer; }
 .beta-climber-follow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #526b80; }
 .beta-climber-follow .btn { min-height: 34px; padding: 4px 12px; font-size: 12px; }
+
+.feed-search-tools { margin-bottom: 18px; }
+.feed-search-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; }
+.feed-filter-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #bbcfe1;
+  border-radius: 12px;
+  color: #244d6e;
+  background: #eff6fc;
+}
+.feed-filter-trigger[aria-expanded="true"] { background: #d9e9f7; border-color: #7d9eba; }
+.feed-filter-icon { display: grid; justify-items: center; gap: 4px; }
+.feed-filter-icon i { width: 18px; height: 2px; border-radius: 2px; background: currentColor; }
+.feed-filter-icon i:nth-child(2) { width: 13px; }
+.feed-filter-icon i:nth-child(3) { width: 8px; }
+.feed-filter-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  padding: 1px 3px;
+  border-radius: 999px;
+  background: #285781;
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+.feed-filter-panel {
+  margin-top: 9px;
+  padding: 14px;
+  border: 1px solid #c5d7e6;
+  border-radius: 16px;
+  background: #f8fbff;
+  box-shadow: 0 8px 22px #22466314;
+}
+.feed-filter-panel[hidden] { display: none; }
+.feed-filter-group { min-width: 0; margin: 0 0 15px; padding: 0; border: 0; }
+.feed-filter-group legend { margin-bottom: 7px; color: #29465f; font-size: 13px; font-weight: 700; }
+.feed-filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.feed-filter-chip { min-width: 0; max-width: 100%; }
+.feed-filter-chip span {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #edf3f8;
+  color: #35536c;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.feed-filter-chip input:checked + span { border-color: #a6c3de; background: #dfedf9; color: #214f79; font-weight: 650; }
+.feed-filter-chip input:focus-visible + span,
+.feed-filter-trigger:focus-visible { outline: 2px solid #386992; outline-offset: 2px; }
+.feed-filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #dbe6ef;
+}
+.feed-filter-actions .btn { min-height: 36px; padding: 6px 12px; font-size: 13px; }

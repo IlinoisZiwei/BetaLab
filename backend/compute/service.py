@@ -10,6 +10,10 @@ from . import storage, live_cases
 
 ACCESS = "(v.owner_id=t.owner_id OR v.visibility='public')"
 SELECT = 'SELECT t.*, (SELECT title FROM user_videos WHERE id=t.source_video_id) AS source_title, r.payload AS result FROM compute_tasks t LEFT JOIN compute_results r ON r.task_id=t.id '
+SELECT_WITH_SOURCE = SELECT.replace(
+    '(SELECT title FROM user_videos WHERE id=t.source_video_id) AS source_title',
+    'v.title AS source_title, v.route_id', 1,
+) + 'JOIN user_videos v ON v.id=t.source_video_id '
 
 def task_payload(row):
     keys = ('id','owner_id','source_video_id','kind','state','stage','is_mock','attempt','retry_of',
@@ -20,7 +24,10 @@ def task_payload(row):
             data[key] = str(data[key])
     for key in ('created_at','updated_at','started_at','finished_at'):
         data[key] = data[key].isoformat() if data[key] else None
-    return Task.model_validate(data).model_dump(mode='json')
+    payload = Task.model_validate(data).model_dump(mode='json')
+    if 'route_id' in row:
+        payload['route_id'] = row['route_id']
+    return payload
 
 def source(db, video_id, user_id, lock=False):
     try:
@@ -76,7 +83,7 @@ def submit(request, owner_id, key, retry_of=None):
         if old:
             if old['request_hash'] != fingerprint:
                 raise HTTPException(409, 'Idempotency key already used for a different request')
-            return task_payload(old), False
+            return task_payload(dict(old, source_title=video['title'], route_id=video['route_id'])), False
         if spec:
             live_cases.validate(request, spec)
             sha = storage.digest(storage.video_path(video))
@@ -103,7 +110,7 @@ def submit(request, owner_id, key, retry_of=None):
         row = db.execute('INSERT INTO compute_tasks(id,owner_id,source_video_id,kind,request,request_hash,idempotency_key,attempt,retry_of,is_mock,execution) '
             'VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *',
             (task_id,owner_id,request['video_id'],request['kind'],Jsonb(request),fingerprint,key,attempt,retry_of,execution['mode']=='mock',Jsonb(execution))).fetchone()
-        return task_payload(row), True
+        return task_payload(dict(row, source_title=video['title'], route_id=video['route_id'])), True
 
 def source_analysis(video_id, owner_id, *, current_only=True):
     """Expose only a usable source reference, not another user's private task."""
@@ -128,7 +135,7 @@ def source_analysis(video_id, owner_id, *, current_only=True):
 
 def get_task(task_id, owner_id):
     with database() as db:
-        row = db.execute(SELECT + f'JOIN user_videos v ON v.id=t.source_video_id WHERE t.id=%s AND t.owner_id=%s AND {ACCESS}', (task_id,owner_id)).fetchone()
+        row = db.execute(SELECT_WITH_SOURCE + f'WHERE t.id=%s AND t.owner_id=%s AND {ACCESS}', (task_id,owner_id)).fetchone()
         if not row:
             raise HTTPException(404, 'Task not found')
         return task_payload(row)
@@ -141,7 +148,7 @@ def retry(task_id, owner_id, key):
 
 def list_tasks(owner_id, cursor, limit):
     with database() as db:
-        rows = db.execute(SELECT + f'JOIN user_videos v ON v.id=t.source_video_id WHERE t.owner_id=%s AND {ACCESS} '
+        rows = db.execute(SELECT_WITH_SOURCE + f'WHERE t.owner_id=%s AND {ACCESS} '
             'AND (%s::uuid IS NULL OR (t.created_at,t.id)<(SELECT created_at,id FROM compute_tasks WHERE id=%s AND owner_id=%s)) '
             'ORDER BY t.created_at DESC,t.id DESC LIMIT %s', (owner_id,cursor,cursor,owner_id,limit+1)).fetchall()
     return dict(items=[task_payload(r) for r in rows[:limit]], next_cursor=str(rows[limit-1]['id']) if len(rows)>limit else None)
@@ -151,9 +158,18 @@ def notification_payload(row):
 
 def notifications(owner_id, cursor, limit):
     with database() as db:
-        rows = db.execute('SELECT * FROM compute_notifications WHERE owner_id=%s '
-            'AND (%s::uuid IS NULL OR (created_at,id)<(SELECT created_at,id FROM compute_notifications WHERE id=%s AND owner_id=%s)) '
-            'ORDER BY created_at DESC,id DESC LIMIT %s', (owner_id,cursor,cursor,owner_id,limit+1)).fetchall()
+        rows = db.execute("""
+            SELECT n.*, t.kind AS task_kind, v.title AS video_title
+            FROM compute_notifications n
+            JOIN compute_tasks t ON t.id=n.task_id
+            LEFT JOIN user_videos v ON v.id=t.source_video_id
+                AND (v.owner_id=n.owner_id OR v.visibility='public')
+            WHERE n.owner_id=%s
+                AND (%s::uuid IS NULL OR (n.created_at,n.id)<(
+                    SELECT created_at,id FROM compute_notifications WHERE id=%s AND owner_id=%s
+                ))
+            ORDER BY n.created_at DESC,n.id DESC LIMIT %s
+        """, (owner_id, cursor, cursor, owner_id, limit + 1)).fetchall()
         count = db.execute('SELECT count(*) AS n FROM compute_notifications WHERE owner_id=%s AND read_at IS NULL', (owner_id,)).fetchone()['n']
     return dict(items=[notification_payload(r) for r in rows[:limit]], next_cursor=str(rows[limit-1]['id']) if len(rows)>limit else None, unread_count=count)
 

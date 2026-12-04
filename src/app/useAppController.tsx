@@ -1,3 +1,5 @@
+import { useChallenge } from "../features/challenges/useChallenge"
+import { newestFirst, profileDistance, type VideoOrder } from "../features/community/videoOrder"
 import { useCatalog } from "../features/catalog/useCatalog"
 import { useComments } from "../features/community/useComments"
 import { useSocial } from "../features/community/useSocial"
@@ -62,7 +64,16 @@ export function useAppController() {
   } = useNavigation()
   const [search, setSearch] = useState("")
   const [gradeFilter, setGradeFilter] = useState("All grades")
+  const [bookmarkedOnly, setBookmarkedOnly] = useState(false)
+  const [galleryView, setGalleryView] = useState<"routes" | "walls">("walls")
+  const [wall, setWall] = useState<string | null>(null)
   const [communitySearch, setCommunitySearch] = useState("")
+  const [feedSearch, setFeedSearch] = useState("")
+  const [communityOrder, setCommunityOrder] = useState<VideoOrder>("latest")
+  useEffect(() => {
+    const timer = setTimeout(() => setFeedSearch(communitySearch.trim()), 250)
+    return () => clearTimeout(timer)
+  }, [communitySearch])
   const [communityAudience, setCommunityAudience] = useState<"all" | "following">("all")
   const [communityGymFilter, setCommunityGymFilter] = useState("All gyms")
   const [communityGradeFilter, setCommunityGradeFilter] = useState("All grades")
@@ -120,7 +131,7 @@ export function useAppController() {
   const [expandedCommunityDescription, setExpandedCommunityDescription] =
     useState<string | null>(null)
   const [communityVideoId, setCommunityVideoId] = useState<string | null>(null)
-  const [viewerFollowing, setViewerFollowing] = useState<string[] | null>(null)
+  const [viewerQueue, setViewerQueue] = useState<string[] | null>(null)
   const positionedSlide = useRef<HTMLElement | null>(null)
   // N2.8: whose page the author screen shows.
   const [authorId, setAuthorId] = useState<string | null>(null)
@@ -181,12 +192,14 @@ export function useAppController() {
       setAnalysisPendingVideoId(null)
       setComputeVideo(null)
       setCommunityVideoId(null)
+      setViewerQueue(null)
       setCommunityAudience("all")
       setCatalogError("")
       setScreen(value ? "home" : "account")
       setCatalog(null)
     },
   })
+  const challenge = useChallenge(session)
   const { catalog, setCatalog, catalogError, setCatalogError, catalogLoading, loadCatalog, catalogGyms, catalogRoutes } =
     useCatalog({ session, authEpoch, onExpired: () => {
       applySession(null); setAuthError("Your session expired. Please sign in again.")
@@ -271,6 +284,10 @@ export function useAppController() {
     screen,
     routeId: selectedRoute.id,
     followingOnly: communityAudience === "following",
+    order: communityOrder,
+    gymId: catalog?.gyms.find((gym) => gym.name === communityGymFilter)?.id,
+    grade: communityGradeFilter === "All grades" ? undefined : communityGradeFilter,
+    search: feedSearch,
     onError: setCatalogError,
   })
   const expireSession = () => {
@@ -299,7 +316,7 @@ export function useAppController() {
     visibleVideos: [...myVideos, ...publicVideos, ...routeBetaVideos],
     onOpenShared: (id, video) => {
       setCommunityAudience("all")
-      setViewerFollowing(null)
+      setViewerQueue(null)
       setCommunityVideoId(id)
       go("communityVideo")
       void refreshPublic(video ?? undefined)
@@ -312,7 +329,7 @@ export function useAppController() {
   })
   // Saved uploads carry full video fields; saved samples are resolved from the feed below.
   const savedUploads = savedVideos.filter(isSavedUpload)
-  const attempts = [...new Set(myVideos.map((video) => video.route_id))]
+  const uploadedRouteIds = new Set(myVideos.map((video) => video.route_id))
   const attemptRecords: AttemptRecord[] = [
     ...myVideos.map((video) => ({
       id: video.id,
@@ -456,15 +473,18 @@ export function useAppController() {
       : allCommunityVideos,
     [allCommunityVideos, communityAudience, following],
   )
-  // Preserve the opened Following queue while a viewer follows or unfollows.
+  // Freeze feed order in the viewer so likes and follows never move the current clip.
   const viewerVideos = useMemo(
-    () => viewerFollowing
-      ? allCommunityVideos.filter((video) => !video.is_preset_sample && viewerFollowing.includes(video.owner_id))
+    () => viewerQueue
+      ? viewerQueue.flatMap(id => {
+          const video = allCommunityVideos.find(item => item.id === id)
+          return video ? [video] : []
+        })
       : allCommunityVideos,
-    [allCommunityVideos, viewerFollowing],
+    [allCommunityVideos, viewerQueue],
   )
   const openFeedVideo = (videoId: string) => {
-    setViewerFollowing(communityAudience === "following" ? following : null)
+    setViewerQueue(communityResults.map((video) => video.id))
     setCommunityVideoId(videoId)
     setExpandedCommunityDescription(null)
     go("communityVideo")
@@ -493,7 +513,7 @@ export function useAppController() {
   }
   const openAuthorVideo = (video: UserVideo) => {
     setCommunityAudience("all")
-    setViewerFollowing(null)
+    setViewerQueue(null)
     setCommunityVideoId(video.id)
     go("communityVideo")
     void refreshPublic(video)
@@ -501,7 +521,7 @@ export function useAppController() {
   const openSavedSample = (video: CommunityFeedVideo) => {
     if (allCommunityVideos.some((item) => item.id === video.id)) {
       setCommunityAudience("all")
-      setViewerFollowing(null)
+      setViewerQueue(null)
       setCommunityVideoId(video.id)
       go("communityVideo")
     } else if (video.is_preset_beta) {
@@ -513,8 +533,9 @@ export function useAppController() {
     const route =
       catalogRoutes.find((item) => item.id === video.route_id) ??
       routes.find((item) => item.id === video.route_id)
-    const term = communitySearch.trim().toLowerCase()
+    const term = feedSearch.toLowerCase()
     return (
+      video.visibility === "public" &&
       (!term ||
         [
           video.title,
@@ -529,6 +550,15 @@ export function useAppController() {
       (communityGradeFilter === "All grades" ||
         route?.grade === communityGradeFilter)
     )
+  }).sort((a, b) => {
+    if (communityOrder === "profile" && session) {
+      return profileDistance(session.user, a) - profileDistance(session.user, b) || newestFirst(a, b)
+    }
+    if (communityOrder === "likes") {
+      const likes = (video: CommunityFeedVideo) => social[video.id]?.like_count ?? video.like_count ?? 0
+      return likes(b) - likes(a) || newestFirst(a, b)
+    }
+    return newestFirst(a, b)
   })
 
   useEffect(() => {
@@ -647,43 +677,6 @@ export function useAppController() {
   )
   const isPresetSample = !isOwnUploadedVideo && !communityBetaVideo
 
-  const libraryItems = useMemo(() => {
-    if (libraryTab === "attempts")
-      return myVideos.map((video) => ({
-        id: video.id,
-        label: video.title,
-        meta: `${routes.find((route) => route.id === video.route_id)?.name ?? video.route_id} · ${
-          video.visibility === "public" ? "Public" : "Private"
-        }`,
-        target: "video" as const,
-        routeId: video.route_id,
-      }))
-    if (libraryTab === "saved")
-      return savedLibraryVideos.map((video) => ({
-        id: video.id,
-        label: video.title,
-        meta: `Saved · ${video.display_name || video.username || "Community member"}${video.is_preset_sample ? " · Sample" : ""}`,
-        target: "saved" as const,
-        routeId: video.route_id,
-        contentUrl: video.content_url,
-      }))
-    return wantedRoutes.map((id) => ({
-      id,
-      label: catalogRoutes.find((route) => route.id === id)?.name ??
-        routes.find((route) => route.id === id)?.name ?? id,
-      meta: "Want to try",
-      target: "route" as const,
-    }))
-  }, [
-    catalogRoutes,
-    attempts,
-    attemptRecords,
-    jobs,
-    libraryTab,
-    savedLibraryVideos,
-    wantedRoutes,
-    myVideos,
-  ])
   return {
     pages: {
       header: { screen, back, pageTitle },
@@ -692,11 +685,12 @@ export function useAppController() {
       profileScreen: { session, authError, profile, setProfile, authBusy, saveProfile, back, signOut },
       communityScreen: {
         communitySearch, setCommunitySearch, communityAudience, setCommunityAudience,
+        communityOrder, setCommunityOrder,
+        canSortByProfile: session?.user.height_cm != null && session?.user.arm_span_cm != null,
         communityGymFilter, setCommunityGymFilter,
         catalogGyms, communityGradeFilter, setCommunityGradeFilter, catalogRoutes,
         communityResults, openFeedVideo,
         communityVideos, publicHasMore, publicLoading, publicError, loadMorePublic, retryPublic,
-        session, following, toggleFollow,
       },
       communityVideoScreen: {
         communityVideos: viewerVideos, communityVideoId, catalogRoutes, expandedCommunityDescription,
@@ -712,11 +706,41 @@ export function useAppController() {
         userId: authorId, session, following, toggleFollow, openVideo: openAuthorVideo,
         openMyLibrary: () => go("library"), onExpired: expireSession,
       },
-      gymsScreen: { search, setSearch, gymResults, setSelectedGym, go },
-      galleryScreen: { selectedGym, catalogRoutes, gradeFilter, setGradeFilter, wantedRoutes, openRoute, catalog, toggleWanted },
+      gymsScreen: {
+        search, setSearch, gymResults, catalogRoutes, wantedRoutes,
+        openGym: (gym: string, bookmarks = false) => {
+          setSelectedGym(gym)
+          setGradeFilter("All grades")
+          setBookmarkedOnly(bookmarks)
+          setGalleryView(bookmarks ? "routes" : "walls")
+          setWall(null)
+          go("gallery")
+        },
+      },
+      galleryScreen: {
+        selectedGym, catalogRoutes, gradeFilter, setGradeFilter, wantedRoutes, openRoute, catalog, toggleWanted,
+        bookmarkedOnly, setBookmarkedOnly, uploadedRouteIds, galleryView, setGalleryView, wall, setWall, challenge,
+        openChallengeRoute: (id: string) => {
+          const route = catalogRoutes.find((item) => item.id === id)
+          if (route) {
+            if (route.gym !== selectedGym) {
+              setGalleryView("walls")
+              setWall(null)
+              setGradeFilter("All grades")
+              setBookmarkedOnly(false)
+            }
+            openRoute(route)
+          }
+        },
+      },
       routeScreen: {
         selectedGym, selectedRoute, openWorkspace, routeAttempts,
         wanted: wantedRoutes.includes(selectedRoute.id), toggleWanted,
+        activeChallenge: challenge.current?.route_id === selectedRoute.id ? challenge.current : null,
+        challengeBusy: challenge.busy, challengeError: challenge.error,
+        completeChallenge: async (id: string) => {
+          if (await challenge.complete(id)) flash("Challenge complete. Added to your calendar.")
+        },
       },
       workspaceScreen: {
         selectedGym, selectedRoute, hasAttempt, isOwnUploadedVideo,
@@ -731,6 +755,7 @@ export function useAppController() {
         setShareAsBeta, shareAsBeta, saveUploadedAttempt, uploadProgress,
         uploadController, showOthersBeta, setBetaVisible, setSuggestionsVisible,
         setActiveTerm, sourceResultTask, routeBetaVideos, routeBetaLoading, routeBetaError, retryRouteBeta,
+        presetRouteBeta: communityPresetBetaVideos.filter((video) => video.route_id === selectedRoute.id),
         setActiveAttemptId, setHasAttempt, setWorkspaceEntry, setWorkspaceSource,
         profile, setWorkspaceBetaId, go, following, toggleFollow, social, toggleSocial, renderComments,
       },
@@ -742,7 +767,7 @@ export function useAppController() {
         libraryTab, setLibraryTab, catalogGyms, myVideos, calendarCatalog: catalog,
         catalogRoutes, setSelectedRoute, setSelectedGym, setActiveAttemptId,
         setHasAttempt, setWorkspaceEntry, setWorkspaceSource, go,
-        libraryItems, openRoute, savedVideos: savedLibraryVideos, openSavedSample,
+        savedVideos: savedLibraryVideos, openSavedSample,
         setManageMode,
       },
     },
@@ -756,6 +781,9 @@ export function useAppController() {
       cueTime, jumpToCueTime, measurementPrompt, profile,
       setProfile, authBusy, saveProfile, setMeasurementPrompt,
       flash,
+      routeById: (id: string) => catalogRoutes.find((route) => route.id === id) ??
+        routes.find((route) => route.id === id),
+      openRoute,
     },
   }
 }

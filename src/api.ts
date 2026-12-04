@@ -34,6 +34,6 @@ export type User = {bio?: string; measurements_visible?: boolean; library_visibl
 export type Session = {user: User; csrf_token: string}
 export type Gym = {id: string; name: string; location_label: string; active_route_count: number}
 export type Route = {id: string; gym_id: string; name: string; grade: string; set_label: string; archived: boolean}
-export type UserVideo = {id: string; owner_id: string; route_id: string; visibility: "private" | "public"; share_as_beta: boolean; original_name: string; title: string; description: string; media_type: string; size_bytes: number; duration_seconds: number; created_at: string; content_url: string; username?: string; display_name?: string; height_cm?: number | null; arm_span_cm?: number | null}
+export type UserVideo = {id: string; owner_id: string; route_id: string; visibility: "private" | "public"; share_as_beta: boolean; original_name: string; title: string; description: string; media_type: string; size_bytes: number; duration_seconds: number; created_at: string; content_url: string; username?: string; display_name?: string; height_cm?: number | null; arm_span_cm?: number | null; like_count?: number}
 
 export type VideoUpdate = Pick<UserVideo, "title" | "description" | "visibility" | "share_as_beta">

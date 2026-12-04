@@ -17,6 +17,7 @@ export function MyPage({ session, libraryProps, computeContent }: Props) {
     const request = ++socialRequest.current
     setSocialStatsLoading(true)
     setSocialStatsError('')
+    setSocialStatsError('')
     try {
       const stats = await socialApi.stats()
       if (request === socialRequest.current) setSocialStats(stats)
@@ -47,13 +48,27 @@ export function MyPage({ session, libraryProps, computeContent }: Props) {
     {label:'Following', value:socialStats?.following},
   ]
   const intro = <>
-    <section className="my-page-profile" aria-label="My profile">
-      <div className="my-page-identity"><span className="my-page-avatar" aria-hidden="true">{user.display_name.slice(0, 1).toUpperCase()}</span><div><h1>{user.display_name}</h1><p>@{user.username}</p></div><button type="button" onClick={() => libraryProps.go('profile')}>Edit profile</button></div>
+    {section === 'library' && <section className="my-page-profile" aria-label="My profile">
+      <div className="my-page-identity">
+        <span className="my-page-avatar" aria-hidden="true">{user.display_name.slice(0, 1).toUpperCase()}</span>
+        <div><h1>{user.display_name}</h1><p>@{user.username}</p></div>
+        <button type="button" onClick={() => libraryProps.go('profile')}>Edit profile</button>
+      </div>
       {user.bio && <p className="my-page-bio">{user.bio}</p>}
-      <div className="my-page-stats" aria-label="Social statistics" aria-busy={socialStatsLoading}>{statItems.map(item => <div key={item.label}><strong>{item.value ?? '—'}</strong><span>{item.label}</span></div>)}</div>
-      {socialStatsError && <div className="my-page-stats-error" role="alert"><span>{socialStatsError}</span><button type="button" disabled={socialStatsLoading} onClick={() => void loadSocialStats()}>{socialStatsLoading ? 'Loading…' : 'Try again'}</button></div>}
-    </section>
-    <nav className="my-page-sections" aria-label="My Page sections"><button className={section === 'library' ? 'active' : ''} onClick={() => setSection('library')}>My Library</button><button className={section === 'calendar' ? 'active' : ''} onClick={() => setSection('calendar')}>My Calendar</button></nav>
+      <dl className="my-page-stats" aria-label="Social statistics" aria-busy={socialStatsLoading}>
+        {statItems.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value?.toLocaleString() ?? '—'}</dd></div>)}
+      </dl>
+      {socialStatsError && <div className="my-page-stats-error" role="alert">
+        <span>{socialStatsError}</span>
+        <button type="button" disabled={socialStatsLoading} onClick={() => void loadSocialStats()}>
+          {socialStatsLoading ? 'Loading…' : 'Try again'}
+        </button>
+      </div>}
+    </section>}
+    <nav className="my-page-sections" aria-label="My Page sections">
+      <button type="button" aria-pressed={section === 'library'} onClick={() => setSection('library')}>My Library</button>
+      <button type="button" aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}>My Calendar</button>
+    </nav>
   </>
   if (section === 'library') return <LibraryPage {...libraryProps} pageIntro={intro} computeContent={computeContent} />
   return <main className="screen with-header library-page">

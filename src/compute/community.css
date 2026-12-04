@@ -13,3 +13,25 @@
 .compute-result details button{white-space:normal;text-align:left;margin-top:12px}.compute-library button:disabled,.compute-modal button:disabled{opacity:.55;cursor:wait}
 .compute-nav,.compute-library,.compute-error{flex-shrink:0}
 .result-insights{padding:12px;color:#203945}.result-insights video{width:100%;margin:12px 0}.result-insights h3{font-size:16px;margin:18px 0 8px}.result-insights p{font-size:14px;line-height:1.5;margin:8px 0}.result-insights section{border-top:1px solid #ccdce4;margin-top:16px}.result-issue{padding:12px 0;border-bottom:1px solid #e1eaf0}.result-issue button{padding:8px 10px;border:1px solid #9bb6c8;border-radius:10px;background:#edf5fa;cursor:pointer}.result-issue button:disabled{opacity:.5;cursor:default}.result-examples{margin-top:20px;padding:12px;background:#f1f3f5;border-radius:10px}.result-examples article{margin-top:12px}.result-insights details p{overflow-wrap:anywhere}
+
+.compute-library h3 { margin: 16px 0 10px; font-size: 16px; }
+.skeleton-entry { margin: 8px 0; border: 1px solid #bdcfdd; border-radius: 12px; background: #f9fcff; }
+.skeleton-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  border: 0;
+}
+.skeleton-row strong { overflow-wrap: anywhere; }
+.skeleton-row small { color: #4b6376; }
+.skeleton-row-status { padding: 3px 6px; border-radius: 6px; background: #e8eff6; font-size: 11px; font-weight: 650; }
+.skeleton-row-status[data-state="succeeded"] { background: #e2f0e8; color: #305e48; }
+.skeleton-row-status[data-state="failed"] { background: #faece5; color: #873c2a; }
+.skeleton-detail { padding: 12px; border-top: 1px solid #d9e5ee; }
+.skeleton-detail video { display: block; width: 100%; max-height: 55vh; margin-bottom: 8px; border-radius: 8px; background: #101923; }
+.skeleton-detail .btn { margin-top: 6px; }
+.skeleton-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.prepared-demo-player video { display: block; width: 100%; max-height: 45vh; border-radius: 8px; background: #101923; }
+.prepared-demo-player p { margin: 7px 0 12px; }

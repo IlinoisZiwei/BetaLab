@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { classifyResult, type Task } from './results'
 import { seekToMoment } from './seek'
 
-export function ResultInsights({ task, csrf }: { task: Task | null; csrf?: string }) {
+export function ResultInsights({ task, csrf, compact = false }: { task: Task | null; csrf?: string; compact?: boolean }) {
   const result = task?.state === 'succeeded' ? task.result : undefined
   const groups = result ? classifyResult(result) : null
   const diagnosticPlayer = useRef<HTMLVideoElement>(null)
@@ -59,7 +59,7 @@ export function ResultInsights({ task, csrf }: { task: Task | null; csrf?: strin
     </>}
     {inputOnly && <InputReview key={task!.id} taskId={task!.id} csrf={csrf} />}
     {error && <p role="alert">{error}</p>}<p role="status" aria-live="polite">{message}</p>
-    <section aria-label="Diagnostic issues"><h3>Diagnostic issues</h3><p>Model checks and missing evidence, not technique recommendations or judgments of the original climber. Time links pause the diagnostic video above at a relevant frame.</p>
+    {(!compact || !!groups?.diagnostics.length || !!groups?.insufficient.length) && <section aria-label="Diagnostic issues"><h3>Diagnostic issues</h3><p>Model checks and missing evidence, not technique recommendations or judgments of the original climber. Time links pause the diagnostic video above at a relevant frame.</p>
       {!!result?.artifacts.moments && <p>Selected review moments from the saved calculation. Other issues may remain; an empty list does not mean validation passed. In comparison videos, the skeleton and original recording share the same timeline.</p>}
       {!result ? <p>No completed analysis is available yet. Start or retry analysis above, or check My Library.</p>
         : result.is_mock ? <p>This is a mock result. No real diagnostic issues are reported.</p>
@@ -78,19 +78,19 @@ export function ResultInsights({ task, csrf }: { task: Task | null; csrf?: strin
         <button type="button" onClick={() => void jump(suggestion.at_seconds, 'original')}>View original moment · {suggestion.at_seconds.toFixed(2)}s</button>
       </article>)}
       {!!groups?.invalidEntries && <p role="status">Some entries were withheld because their source or time information is inconsistent.</p>}
-    </section>
-    <section aria-label="Technique results"><h3>Technique results</h3>
+    </section>}
+    {(!compact || !!groups?.techniques.length) && <section aria-label="Technique results"><h3>Technique results</h3>
       {!groups?.techniques.length && <p>{result?.technique_status === 'blocked' ? 'Technique comparison is blocked.' : result?.technique_status === 'no_improvement' ? 'No improved technique was reported.' : 'No real technique comparison results are available.'} This flow does not run technique comparison.</p>}
       {!!groups?.pendingCandidates && <p>Uncompared candidates were not promoted to technique results.</p>}
       {groups?.techniques.map((s, index) => <article className="result-issue" key={index}><strong>Model comparison result · {s.technique}</strong>
         <p>{s.observed_movement}</p><p>{s.explanation}</p><p>A model candidate, not verified climbing advice.</p>
         <button type="button" onClick={() => void jump(s.at_seconds, 'original')}>View original moment · {s.at_seconds.toFixed(2)}s</button>
       </article>)}
-    </section>
-    <details className="result-examples"><summary>Example suggestions · illustration only</summary>
+    </section>}
+    {!compact && <details className="result-examples"><summary>Example suggestions · illustration only</summary>
       <p>These examples explain the interface. They are not observations or advice for your uploaded video, and are not linked to its timeline.</p>
       <article><strong>Example · Drop knee</strong><p>Illustrative observation: hips move away from the wall during a reach.</p><p>Illustrative suggestion: turning the hip inward may reduce the reach distance.</p></article>
       {groups?.examples.map((s, index) => <article key={index}><strong>{result?.is_mock ? 'Mock example' : 'Example'} · {s.technique}</strong><p>{s.observed_movement}</p><p>{s.explanation}</p></article>)}
-    </details>
+    </details>}
   </section>
 }

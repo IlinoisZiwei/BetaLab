@@ -28,7 +28,7 @@ function App() {
     setActiveTerm, expandedVideo, setExpandedVideo, selectedRoute,
     cueTime, jumpToCueTime, measurementPrompt, profile,
     setProfile, authBusy, saveProfile, setMeasurementPrompt,
-    flash,
+    flash, routeById, openRoute,
   } = shell
   const header = <PageHeader {...pages.header} />
   const home = <HomePage {...pages.home} />
@@ -100,6 +100,11 @@ function App() {
               session={session}
               source={computeVideo}
               closeSource={() => setComputeVideo(null)}
+              routeName={(id) => routeById(id)?.name}
+              openRoute={(id) => {
+                const route = routeById(id)
+                if (route) openRoute(route)
+              }}
               library={screen === "library"}
               hideBell={screen === "communityVideo"}
               renderLibrary={(content) => <MyPage key={session.user.id} session={session} libraryProps={pages.libraryScreen} computeContent={content} />}

@@ -78,20 +78,23 @@ export function useSocial({ session, authEpoch, flash, onExpired, visibleVideos,
   const idsKey = [...visibleVideos.map(video => video.id), ...savedVideos.map(video => video.id), ...SAMPLE_SOCIAL_IDS].join(",")
   useEffect(() => {
     if (!session || !idsKey) return
-    const missing = idsKey.split(",").filter(id => isSocialVideoId(id) && !requested.current.has(id))
+    const missing = [...new Set(idsKey.split(","))].filter(id => isSocialVideoId(id) && !requested.current.has(id))
     if (!missing.length) return
     const requests = requested.current
     missing.forEach(id => requests.add(id))
     const epoch = authEpoch.current
-    socialApi.summaries(missing)
-      .then(items => {
-        if (epoch !== authEpoch.current) return
-        setSocial(current => ({
-          ...Object.fromEntries(Object.entries(items).map(([id, summary]) => [id, { ...summary, ...counts.current[id] }])),
-          ...current,
-        }))
-      })
-      .catch(() => missing.forEach(id => requests.delete(id)))
+    for (let offset = 0; offset < missing.length; offset += 100) {
+      const ids = missing.slice(offset, offset + 100)
+      socialApi.summaries(ids)
+        .then(items => {
+          if (epoch !== authEpoch.current) return
+          setSocial(current => ({
+            ...Object.fromEntries(Object.entries(items).map(([id, summary]) => [id, { ...summary, ...counts.current[id] }])),
+            ...current,
+          }))
+        })
+        .catch(() => ids.forEach(id => requests.delete(id)))
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user.id, idsKey])
 

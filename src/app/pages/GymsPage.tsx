@@ -9,9 +9,17 @@ export function GymsPage({
   search,
   setSearch,
   gymResults,
-  setSelectedGym,
-  go,
+  openGym,
+  catalogRoutes,
+  wantedRoutes,
 }: Props) {
+  const bookmarksByGym = new Map<string, number>()
+  for (const route of catalogRoutes) {
+    if (route.id !== "r2" && wantedRoutes.includes(route.id)) {
+      bookmarksByGym.set(route.gym, (bookmarksByGym.get(route.gym) ?? 0) + 1)
+    }
+  }
+  const bookmarkedGyms = gymResults.filter((gym) => bookmarksByGym.has(gym.name))
   return (
     <main className="screen with-header gym-selection">
       <header className="gym-selection-intro">
@@ -38,6 +46,18 @@ export function GymsPage({
           </button>
         )}
       </div>
+      {bookmarkedGyms.length > 0 && (
+        <section className="gym-bookmarks" aria-label="Bookmarked routes">
+          <h2>Bookmarked routes</h2>
+          <div>
+            {bookmarkedGyms.map((gym) => (
+              <button className="btn btn-outline" key={gym.name} type="button" onClick={() => openGym(gym.name, true)}>
+                {gym.name} <span>{bookmarksByGym.get(gym.name)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="gym-list-heading">
         <h2>{search.trim() ? "Search results" : "Explore gyms"}</h2>
         <span>
@@ -50,10 +70,7 @@ export function GymsPage({
             className="gym-card"
             type="button"
             key={gym.name}
-            onClick={() => {
-              setSelectedGym(gym.name)
-              go("gallery")
-            }}
+            onClick={() => openGym(gym.name)}
           >
             <span className="gym-cover">
               {gym.name === "Movement Fishtown" || gym.name === "Gym B" ? (

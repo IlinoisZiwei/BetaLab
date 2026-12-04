@@ -236,7 +236,7 @@ export function CommentSection({ videoId, session, onSignIn, onCountChange, getC
         {replyTarget && <div className="replying-to"><span>Replying to <b>@{name(replyTarget.author)}</b></span><button type="button" aria-label="Cancel reply" onClick={() => { setReplyTarget(null); setExpanded(!!draft.trim()) }}>×</button></div>}
         <textarea ref={input} rows={1} onFocus={() => setExpanded(true)} aria-label={replyTarget ? `Reply to ${name(replyTarget.author)}` : "Write a comment"} placeholder={replyTarget ? "Write a reply…" : "Add a comment…"} maxLength={COMMENT_MAX} value={draft} onChange={e => setDraft(e.target.value)} />
         <div className="comment-compose-footer">
-          <span>{draft.length > 400 ? `${draft.length}/${COMMENT_MAX}` : expanded && currentTime !== undefined && Number.isFinite(currentTime) ? `Shows on the video at ${formatVideoTime(currentTime)}` : ""}</span>
+          <span>{draft.length > 400 ? `${draft.length}/${COMMENT_MAX}` : ""}</span>
           <button type="button" className="comment-post" disabled={!!session && (!draft.trim() || posting)} onClick={() => void post()}>{!session ? "Sign in to post" : posting ? "Posting…" : replyTarget ? "Reply" : "Post"}</button>
         </div>
       </div>

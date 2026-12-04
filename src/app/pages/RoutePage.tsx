@@ -1,3 +1,4 @@
+import { RouteBookmark } from "../../features/catalog/RouteBookmark"
 import { photoRoute } from "../../data/routePhotos"
 
 import { AppButton, MediaImage, VideoThumbnail } from "../shared"
@@ -12,6 +13,10 @@ export function RoutePage({
   routeAttempts,
   wanted,
   toggleWanted,
+  activeChallenge,
+  challengeBusy,
+  challengeError,
+  completeChallenge,
 }: Props) {
   return (
     <main className="screen with-header route-detail-page">
@@ -29,18 +34,33 @@ export function RoutePage({
           Highlighted holds are awaiting route confirmation.
         </p>
       )}
+      {activeChallenge && (
+        <section className="climb-challenge route-challenge" aria-label="Active challenge">
+          <div className="challenge-header">
+            <div>
+              <h2>Active challenge</h2>
+              <p>Finished this route? Log it to unlock the next challenge.</p>
+            </div>
+            <span className="challenge-emblem" aria-hidden="true">⚡</span>
+          </div>
+          <AppButton className="challenge-cta" disabled={challengeBusy}
+            onClick={() => void completeChallenge(activeChallenge.id)}>
+            {challengeBusy ? "Saving…" : "Complete challenge"}
+            <span aria-hidden="true">✓</span>
+          </AppButton>
+          {challengeError && <p role="alert">{challengeError}</p>}
+        </section>
+      )}
       <div className="route-detail-actions">
         <AppButton onClick={() => openWorkspace(selectedRoute.name, "community")}>
           Watch Community Beta
         </AppButton>
-        <button
-          className="btn btn-outline"
-          type="button"
-          aria-pressed={wanted}
-          onClick={() => void toggleWanted(selectedRoute.id)}
-        >
-          {wanted ? "Added to Want to Try" : "Want to Try"}
-        </button>
+        <RouteBookmark
+          inDetail
+          name={selectedRoute.name}
+          marked={wanted}
+          onToggle={() => void toggleWanted(selectedRoute.id)}
+        />
       </div>
       <button
         className="add-attempt-card"
@@ -54,7 +74,12 @@ export function RoutePage({
             <path d="M12 5v14M5 12h14" />
           </svg>
         </span>
-        <strong>Add my video</strong>
+        <strong>
+          {routeAttempts.length ? "Add another video" : "Add my video"}
+          {routeAttempts.length > 0 && <small className="route-uploaded-label">
+            {routeAttempts.length} {routeAttempts.length === 1 ? "video" : "videos"} uploaded
+          </small>}
+        </strong>
       </button>
       <div className="section-heading previous-attempts-heading">
         <h2>Previous attempts</h2>

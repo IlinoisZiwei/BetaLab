@@ -1,11 +1,49 @@
+import { useRef, useState } from "react"
+import type { VideoOrder } from "../../features/community/videoOrder"
 import { routes, VideoThumbnail } from "../shared"
 import type { AppController } from "../useAppController"
 
 type Props = AppController["pages"]["communityScreen"]
 
+const sortOptions: { value: VideoOrder; label: string }[] = [
+  { value: "latest", label: "Newest" },
+  { value: "profile", label: "Closest to my profile" },
+  { value: "likes", label: "Most liked" },
+]
+
+function FilterGroup<T extends string>({ label, choices, value, onChange }: {
+  label: string
+  choices: readonly { value: T; label: string }[]
+  value: T
+  onChange: (value: T) => void
+}) {
+  return (
+    <fieldset className="feed-filter-group">
+      <legend>{label}</legend>
+      <div className="feed-filter-chips">
+        {choices.map(choice => (
+          <label className="feed-filter-chip" key={choice.value} onPointerDown={(event) => event.stopPropagation()}>
+            <input
+              className="sr-only"
+              type="radio"
+              name={`community-${label}`}
+              checked={value === choice.value}
+              onChange={() => onChange(choice.value)}
+            />
+            <span>{choice.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 export function CommunityPage({
   communitySearch,
   setCommunitySearch,
+  communityOrder,
+  setCommunityOrder,
+  canSortByProfile,
   communityAudience,
   setCommunityAudience,
   communityGymFilter,
@@ -22,10 +60,19 @@ export function CommunityPage({
   publicError,
   loadMorePublic,
   retryPublic,
-  session,
-  following,
-  toggleFollow,
 }: Props) {
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filterButton = useRef<HTMLButtonElement>(null)
+  const activeCount = Number(communityOrder !== "latest") +
+    Number(communityGymFilter !== "All gyms") + Number(communityGradeFilter !== "All grades")
+  const grades = [...new Set(catalogRoutes.map(route => route.grade))]
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+
+  function closeFilters() {
+    setFiltersOpen(false)
+    filterButton.current?.focus()
+  }
+
   return (
     <main className="screen with-header community-feed">
       <header className="community-feed-intro">
@@ -50,57 +97,65 @@ export function CommunityPage({
           Following
         </button>
       </nav>
-      <div className="community-search">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="10.5" cy="10.5" r="6.5" />
-          <path d="m16 16 4.5 4.5" />
-        </svg>
-        <input
-          aria-label="Search community videos"
-          value={communitySearch}
-          onChange={(event) => setCommunitySearch(event.target.value)}
-          placeholder="Search videos, climbers, routes"
-        />
-        {communitySearch && (
+      <div className="feed-search-tools" onKeyDown={(event) => {
+        if (event.key === "Escape" && filtersOpen) {
+          event.preventDefault()
+          closeFilters()
+        }
+      }}>
+        <div className="feed-search-row">
+          <div className="community-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 4.5 4.5" />
+            </svg>
+            <input
+              aria-label="Search community videos"
+              value={communitySearch}
+              onChange={(event) => setCommunitySearch(event.target.value)}
+              placeholder="Search videos, climbers, routes"
+            />
+            {communitySearch && (
+              <button type="button" aria-label="Clear search" onClick={() => setCommunitySearch("")}>×</button>
+            )}
+          </div>
           <button
+            className="feed-filter-trigger"
             type="button"
-            aria-label="Clear search"
-            onClick={() => setCommunitySearch("")}
+            ref={filterButton}
+            aria-label={activeCount ? `Sort and filter, ${activeCount} active` : "Sort and filter"}
+            aria-controls="community-feed-filter-panel"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen(open => !open)}
           >
-            ×
+            <span className="feed-filter-icon" aria-hidden="true"><i /><i /><i /></span>
+            {activeCount > 0 && <span className="feed-filter-count" aria-hidden="true">{activeCount}</span>}
           </button>
-        )}
+        </div>
+        <section className="feed-filter-panel" id="community-feed-filter-panel" aria-label="Community filters" hidden={!filtersOpen}>
+          <FilterGroup label="Sort by" choices={sortOptions} value={communityOrder} onChange={setCommunityOrder} />
+          <FilterGroup label="Gym" value={communityGymFilter} onChange={setCommunityGymFilter}
+            choices={["All gyms", ...catalogGyms.map(gym => gym.name)].map(name => ({ value: name, label: name }))} />
+          <FilterGroup label="Grade" value={communityGradeFilter} onChange={setCommunityGradeFilter}
+            choices={["All grades", ...grades].map(grade => ({ value: grade, label: grade }))} />
+          <div className="feed-filter-actions">
+            <button className="btn btn-text" type="button" disabled={!activeCount} onClick={() => {
+              setCommunityOrder("latest")
+              setCommunityGymFilter("All gyms")
+              setCommunityGradeFilter("All grades")
+            }}>Reset</button>
+            <button className="btn btn-solid" type="button" onClick={closeFilters}>Done</button>
+          </div>
+        </section>
       </div>
-      <div className="community-filters">
-        <select
-          aria-label="Filter by gym"
-          value={communityGymFilter}
-          onChange={(event) => setCommunityGymFilter(event.target.value)}
-        >
-          <option>All gyms</option>
-          {catalogGyms.map((gym) => (
-            <option key={gym.name}>{gym.name}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter by grade"
-          value={communityGradeFilter}
-          onChange={(event) => setCommunityGradeFilter(event.target.value)}
-        >
-          <option>All grades</option>
-          {[...new Set(catalogRoutes.map((route) => route.grade))]
-            .sort()
-            .map((grade) => (
-              <option key={grade}>{grade}</option>
-            ))}
-        </select>
-      </div>
+      {communityOrder === "profile" && !canSortByProfile && (
+        <p className="community-feed-status">Add your height and arm span in Edit profile to sort by similarity. Showing newest first.</p>
+      )}
       <div className="community-feed-list">
         {communityResults.map((video) => {
           const route =
             catalogRoutes.find((item) => item.id === video.route_id) ??
             routes.find((item) => item.id === video.route_id)
-          const isFollowing = following.includes(video.owner_id)
           const author = video.display_name || video.username || "Community member"
           return (
             <article className="community-feed-entry" key={video.id}>
@@ -130,17 +185,6 @@ export function CommunityPage({
               <span className="community-feed-badge">Public</span>
               {(video.is_preset_sample || video.is_preset_beta) && (
                 <span className="community-feed-badge is-preset">Preset</span>
-              )}
-              {!video.is_preset_sample && video.owner_id !== "preset" && session && video.owner_id !== session.user.id && (
-                <button
-                  type="button"
-                  className={`community-feed-follow${isFollowing ? " is-following" : ""}`}
-                  aria-pressed={isFollowing}
-                  aria-label={`${isFollowing ? "Unfollow" : "Follow"} ${author}`}
-                  onClick={() => void toggleFollow(video.owner_id)}
-                >
-                  {isFollowing ? "Following" : "+ Follow"}
-                </button>
               )}
             </footer>
             </article>

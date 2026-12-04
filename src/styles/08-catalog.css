@@ -136,3 +136,116 @@
 .gym-selection .gym-list-heading { margin:20px 0 10px; }
 .gym-selection .gym-list-heading h2 { font-size:13px; font-weight:500; color:#71899e; }
 .gym-selection .gym-list-heading > span { font-size:11px; font-weight:400; color:#8a9eaf; }
+
+.phone .route-gallery-intro .gallery-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.phone .route-detail-page .route-detail-bookmark {
+  position: relative;
+  inset: auto;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  transform: none;
+  border: 1px solid var(--ui-border);
+}
+.route-uploaded-label { color: #29634e; font-size: 12px; font-weight: 650; }
+.add-attempt-card .route-uploaded-label { display: block; margin-top: 3px; }
+.gym-bookmarks { margin: 6px 0 18px; }
+.gym-bookmarks h2 { margin: 0 0 8px; font-size: 15px; }
+.gym-bookmarks > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.gym-bookmarks .btn { min-height: 38px; padding: 6px 10px; font-size: 13px; }
+.gym-bookmarks .btn span { font-variant-numeric: tabular-nums; margin-left: 4px; }
+
+.climb-challenge {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0 20px;
+  padding: 16px;
+  border: 1px solid #2c4c62;
+  border-radius: 18px;
+  color: #f6fbff;
+  background: radial-gradient(ellipse at top right, #314e69, transparent 67%), #162b3e;
+  box-shadow: 0 6px 18px #18354f26;
+}
+.challenge-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.climb-challenge h2 { margin: 0 0 5px; color: inherit; font-size: clamp(19px, 5vw, 24px); line-height: 1.15; font-weight: 750; }
+.climb-challenge p { margin: 0; color: #cedcea; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.challenge-emblem {
+  display: grid;
+  flex: 0 0 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid #66839b;
+  border-radius: 13px;
+  background: #ffffff14;
+  font-size: 22px;
+}
+.challenge-assignment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #587389;
+  border-radius: 11px;
+  background: #ffffff10;
+}
+.challenge-assignment strong { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.challenge-assignment div > span { display: block; margin-top: 2px; color: #cedcea; font-size: 12px; }
+.challenge-grade { padding: 3px 8px; border-radius: 6px; background: #c7ddec; color: #203c54; font-size: 12px; font-weight: 700; }
+.challenge-actions { display: grid; gap: 7px; }
+.phone .climb-challenge .challenge-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 46px;
+  gap: 10px;
+  padding: 9px 13px;
+  border: 1px solid #ffd395;
+  border-radius: 10px;
+  background: #ffcd83;
+  color: #242519;
+  font-size: 15px;
+  font-weight: 750;
+  text-align: left;
+  box-shadow: 0 3px 0 #a66b32;
+}
+.phone .climb-challenge .challenge-cta:not(:disabled):hover { background: #ffdcab; }
+.phone .climb-challenge .challenge-cta:disabled { opacity: .65; box-shadow: none; }
+.challenge-cta span { font-size: 19px; line-height: 1; }
+.challenge-alternative { min-height: 38px; justify-self: center; color: #e3edf6; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.challenge-error p, .climb-challenge > p[role="alert"] { color: #ffdfa9; }
+.climb-challenge button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.gallery-view { display: flex; gap: 6px; margin: 0 0 14px; }
+.gallery-view button {
+  flex: 1;
+  padding: 9px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--ui-border);
+  color: #35546c;
+  font-size: 13px;
+  font-weight: 650;
+}
+.gallery-view button[aria-pressed="true"] { background: #234a66; color: #fff; border-color: #234a66; }
+.wall-guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); gap: 10px; }
+.wall-guide-card {
+  min-width: 0;
+  overflow: hidden;
+  align-self: start;
+  text-align: left;
+  border-radius: 12px;
+  background: #f9fcff;
+  border: 1px solid var(--ui-border);
+}
+.wall-guide-card img { display: block; width: 100%; aspect-ratio: 1.38; height: auto; object-fit: cover; }
+.wall-guide-card > span { display: grid; gap: 3px; padding: 9px 10px; color: #22425b; }
+.wall-guide-card strong { font-size: 14px; }
+.wall-guide-card small { color: #506e84; font-size: 12px; }
+.wall-guide-heading { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+.wall-guide-heading button { min-height: 36px; color: #315d7c; font-weight: 650; }
+.wall-guide-heading h2 { font-size: 19px; }
+.route-gallery-page .gallery-route-meta { flex-wrap: wrap; }

@@ -38,7 +38,7 @@ export function ProfilePrivacy({ session }: {session: Session}) {
       <label className="privacy-setting"><span>{setting.label}</span><input type="checkbox" disabled={busy || loading || (setting.library && !user.library_visible)} checked={user[setting.key] ?? false} onChange={e => void save({[setting.key]:e.target.checked})} /></label>
       <p className="setting-description">{setting.detail}</p>
     </div>)}
-    <p className="setting-description">Want to Try stays private. Share as beta separately shares height and arm span with that video's viewers.</p>
+    <p className="setting-description">Bookmarked routes stay private. Share as beta separately shares height and arm span with that video's viewers.</p>
     {loading && <p role="status">Loading settings…</p>}{busy && <p role="status">Saving…</p>}{error && <p role="alert">{error}</p>}
   </section>
 }

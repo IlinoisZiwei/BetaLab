@@ -1,9 +1,10 @@
 """Private climbing calendar, with recorded gym visits, sends and photos."""
 from datetime import date, datetime, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 
 from ..auth import current_session
 from ..database import database
@@ -46,6 +47,76 @@ def calendar(year: int = Query(ge=2000, le=9998), session=Depends(current_sessio
         """, (owner, owner)).fetchall()
     return {'entries': entries, 'uploads': uploads, 'first_visits': first_visits,
             'years': [row['year'] for row in years]}
+
+
+
+class ChallengeRequest(BaseModel):
+    gym_id: str = Field(min_length=1, max_length=150)
+    grade: str | None = Field(default=None, max_length=100)
+
+
+def active_challenge(db, owner):
+    return db.execute("""
+        SELECT c.id, c.route_id, r.gym_id, r.name AS route, r.grade, g.name AS gym
+        FROM climbing_challenges c
+        JOIN routes r ON r.id=c.route_id JOIN gyms g ON g.id=r.gym_id
+        WHERE c.owner_id=%s AND c.completed_at IS NULL
+    """, (owner,)).fetchone()
+
+
+def lock_challenge(db, owner):
+    db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+               (f'climbing-challenge:{owner}',))
+
+
+@router.get('/challenge')
+def get_challenge(session=Depends(current_session)):
+    with database() as db:
+        return {'challenge': active_challenge(db, session['id'])}
+
+
+@router.post('/challenge')
+def start_challenge(request: ChallengeRequest, session=Depends(current_session)):
+    owner = session['id']
+    with database() as db:
+        lock_challenge(db, owner)
+        current = active_challenge(db, owner)
+        if current:
+            return {'challenge': current}
+        route = db.execute("""
+            SELECT r.id FROM routes r
+            WHERE r.gym_id=%s AND NOT r.archived AND r.id<>'r2'
+              AND (%s::text IS NULL OR r.grade=%s)
+              AND NOT EXISTS (
+                  SELECT 1 FROM climbing_challenges c WHERE c.owner_id=%s AND c.route_id=r.id
+              )
+            ORDER BY random()
+            LIMIT 1
+        """, (request.gym_id, request.grade, request.grade, owner)).fetchone()
+        if not route:
+            raise HTTPException(409, 'No new challenges match this gym and grade. Try another grade or gym.')
+        db.execute('INSERT INTO climbing_challenges (id,owner_id,route_id) VALUES (%s,%s,%s)',
+                   (uuid4(), owner, route['id']))
+        return {'challenge': active_challenge(db, owner)}
+
+
+@router.post('/challenge/{challenge_id}/complete')
+def complete_challenge(challenge_id: UUID, session=Depends(current_session)):
+    owner = session['id']
+    with database() as db:
+        lock_challenge(db, owner)
+        challenge = db.execute("""
+            SELECT c.route_id, c.completed_at, r.gym_id FROM climbing_challenges c
+            JOIN routes r ON r.id=c.route_id WHERE c.id=%s AND c.owner_id=%s
+        """, (challenge_id, owner)).fetchone()
+        if not challenge:
+            raise HTTPException(404, 'Challenge not found.')
+        if challenge['completed_at'] is None:
+            now = datetime.now(timezone.utc)
+            db.execute('INSERT INTO climbing_log (id,owner_id,day,gym_id,route_id) VALUES (%s,%s,%s,%s,%s)',
+                       (uuid4(), owner, now.date(), challenge['gym_id'], challenge['route_id']))
+            db.execute('UPDATE climbing_challenges SET completed_at=%s WHERE id=%s', (now, challenge_id))
+        return {'challenge': active_challenge(db, owner)}
 
 
 def photo_content_type(data: bytes) -> str:
