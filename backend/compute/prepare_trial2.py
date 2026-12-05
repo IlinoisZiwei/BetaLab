@@ -12,13 +12,12 @@ import importlib.metadata
 import json
 import platform
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 VERSION = 'trial2-grid143-v1'
-SOURCE_COMMIT = 'ff85726da2fbbd2616c409b01d6c03833ab62ce9'
+from .runtime import SOURCE_COMMIT, verify_source
 
 def digest(path):
     h = hashlib.sha256()
@@ -35,9 +34,7 @@ def prepare(source, out):
     source, out = source.resolve(), out.resolve()
     if out.exists():
         raise ValueError('Use a new output directory; old calibration artifacts are never overwritten')
-    commit = subprocess.check_output(['git', '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip()
-    if commit != SOURCE_COMMIT:
-        raise ValueError('Source commit changed; review compatibility before changing the pin')
+    commit = verify_source(source)
     cfg = json.loads((source/'configs/trials/trial2.json').read_text())
     evidence = source/cfg['input_root']
     files = [source/cfg['video'], source/cfg['baseline'], source/'configs/trials/trial2.json',

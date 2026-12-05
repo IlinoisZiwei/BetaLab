@@ -4,7 +4,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-BetaLab 是一个使用 React、TypeScript、Vite、FastAPI 和 PostgreSQL 的移动端优先攀岩原型。本手册描述 **截至 2026 年 12 月 3 日在本地核验的实现**，不代表已部署网站包含全部功能。本手册统一替代此前分散的阶段报告和交接说明。原文仅保存在本地归档包中，不随 Git 提交或推送。
+BetaLab 是一个使用 React、TypeScript、Vite、FastAPI 和 PostgreSQL 的移动端优先攀岩原型。本手册描述 **截至 2026 年 12 月 5 日在本地核验的实现**，不代表已部署网站包含全部功能。本手册统一替代此前分散的阶段报告和交接说明。原文仅保存在本地归档包中，不随 Git 提交或推送。
 
 ## 目录
 
@@ -23,6 +23,7 @@ BetaLab 是一个使用 React、TypeScript、Vite、FastAPI 和 PostgreSQL 的�
 13. [引用与版本历史](#history)
 14. [准备案例的本地生成](#local-generation)
 15. [互动攀岩小游戏](#climbing-playground)
+16. [独立算法与资源包](#portable-runtime)
 
 <a id="overview"></a>
 ## 1. 项目概览
@@ -70,6 +71,8 @@ BetaLab-github/
 │   ├── media.py                 共享文件分段传输
 │   ├── db/                      版本化迁移和目录种子
 │   └── compute/                 任务服务、worker 与科学计算适配器
+├── algorithm_runtime/           固定版本算法源码、校验清单和依赖列表
+│   └── videos/outputs/models/    单独安装的资源；Git 忽略
 ├── public/media/                公开的预置演示媒体
 ├── vite/plugins/                5个独立 Vite 预览/构建插件
 ├── tests/build/                 插件契约与真实开发服务器回归
@@ -102,7 +105,7 @@ BetaLab-github/
 <a id="setup"></a>
 ## 4. 本地配置与启动
 
-所有命令从仓库根目录执行。需要 Node.js 22.12+、运行 API 的 Python、Docker Desktop/Compose 或已有 PostgreSQL，以及 FFmpeg/ffprobe。真实计算还需要固定版本 CIS5810 工程及经过验证的 Python 3.12 环境、模型和证据文件。尚未独立验证从空白机器完整安装科学环境。
+所有命令从仓库根目录执行。需要 Node.js 22.12+、运行 API 的 Python、Docker Desktop/Compose 或已有 PostgreSQL，以及 FFmpeg/ffprobe。真实计算还需要内置 Python 3.12 科学环境及独立模型／案例包（§16）；外部固定版本 CIS5810 工程为可选项。本机已验证全新独立 venv，其他操作系统仍待测试。
 
 ### 安装与配置
 
@@ -122,12 +125,12 @@ cp .env.example .env
 | `UPLOAD_DIR` | 私有上传目录；默认 `./data/uploads` |
 | `COMPUTE_MODE` | `real`；`mock` 仅用于明确标记的模拟开发/测试 |
 | `COMPUTE_STORAGE_DIR` | 私有产物目录；默认 `./data/compute`，不能放入 `public/` |
-| `BETA_TRANSLATOR_ROOT` | 固定版本 Beta_Translator 本地工程的绝对路径 |
-| `BETA_TRANSLATOR_PYTHON` | 可选覆盖；默认使用该工程的 `.venv/bin/python` |
+| `BETA_TRANSLATOR_ROOT` | 可选的固定版本外部工程绝对路径；留空使用 `algorithm_runtime/` |
+| `BETA_TRANSLATOR_PYTHON` | 可选覆盖；默认使用所选运行环境的 `.venv/bin/python` |
 | `COMPUTE_TIMEOUT_SECONDS` | 默认1800；单任务超时，不是延迟承诺 |
 | `REGISTRATION_ENABLED` / `COOKIE_SECURE` | 本地注册策略；HTTPS 部署使用安全 Cookie |
 
-`.env.example` 的 origin 列表尚未包含5173；若 Vite 使用其他端口，应按实际地址配置。密码和私有数据不进入 Git。
+`.env.example` 已包含常见的 localhost 端口；使用局域网或其他前端端口时，应追加准确的网址。密码和私有数据不进入 Git。
 
 ### 数据库
 
@@ -156,7 +159,7 @@ backend/.venv/bin/python -m backend.compute.preflight run
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-打开 `http://127.0.0.1:5173`；API 文档为 `http://127.0.0.1:8788/docs`。当前预检同时检查 Trial2 证据和科学环境，并不是完整的新视频模型安装器。API 与 worker 必须使用相同数据库和存储设置。终端已导出的环境变量可能覆盖 `.env`。
+打开 `http://127.0.0.1:5173`；API 文档为 `http://127.0.0.1:8788/docs`。预检检查科学输入与依赖；新视频提取请加 `--vision`。独立安装器与资源包操作见 §16。API 与 worker 必须使用相同数据库和存储设置。终端已导出的环境变量可能覆盖 `.env`。
 
 使用 `npm run build` 构建；`npm run preview` 预览静态产物，不替代 API/worker 开发环境。停止或重启 Compose 数据库且保留卷，使用 `docker compose stop` / `docker compose start`。
 
@@ -526,12 +529,12 @@ backend/.venv/bin/python -m backend.db.demo_catalog demo/showcase.local.json
 
 ### 本地启动
 
-1. 使用固定版本 CIS5810 工程和 Python 3.12 科学环境，并具备 `backend/requirements.txt` 依赖。如果科学环境仍用于课程，可另建 Python 3.12 venv 安装后端依赖，通过本地 `.pth` 引用源 venv 的 `lib/python3.12/site-packages`，避免修改课程环境。此方式依赖源环境继续存在，不是独立可迁移安装。
-2. 本地 `.env` 设置 `BETA_TRANSLATOR_ROOT`、`BETA_TRANSLATOR_PYTHON`、`COMPUTE_MODE=real`、`BETALAB_DEMO_COMPUTE_ENABLED=1`，配置数据库和实际前端 origin。应用迁移，并用本地 showcase 配置准备现有演示目录。凭据与媒体继续不进入 Git。
+1. 按 §16 安装仓库内的算法和独立资源包。已有的固定版本 CIS5810 工程仍可作为可选覆盖路径。新的安装会创建自己的 Python 3.12 环境，不借用另一个项目的 site-packages。
+2. 使用内置算法时，本地 `.env` 中 `BETA_TRANSLATOR_ROOT`、`BETA_TRANSLATOR_PYTHON` 留空，并设置 `COMPUTE_MODE=real`、`BETALAB_DEMO_COMPUTE_ENABLED=1`，配置数据库和实际前端 origin。应用迁移，并用本地 showcase 配置准备现有演示目录。凭据与媒体继续不进入 Git。
 3. 用科学解释器准备清单（替换成实际绝对路径）：
 
    ```sh
-   /path/to/scientific/python -m backend.compute.live_cases --source /path/to/Beta_Translator --iterations 15
+   algorithm_runtime/.venv/bin/python -m backend.compute.live_cases --iterations 15
    backend/.venv/bin/python -m backend.compute.preflight run
    ```
 
@@ -615,3 +618,83 @@ BETALAB_PLAYGROUND_BROWSER=1 python -m unittest tests.compute.test_playground_br
 浏览器测试需要安装 Playwright 的环境、本地服务和被忽略的 showcase 账号配置；可用 `BETALAB_REHEARSAL_URL` 指定本地／局域网地址，用 `BETALAB_PLAYGROUND_ACCOUNT` 指向已有的本地账号配置。截图保留在被忽略的 `backend/compute/runs/ta-rehearsal/playground/`。视口与触摸模拟测试不等同于实体手机试玩。游戏代码已纳入仓库；账号配置、备份、私有墙面照片和本地测试产物不随本次提交发布。
 
 本地验证通过：50项前端／构建测试、TypeScript和生产构建。关卡测试核对21关的起始姿势和完整通关、角度／骨长限制、独立重置、目录覆盖及图片路径。浏览器回归通过全部20张目标卡的1280 px桌面／390 px手机视口检查，包含图片缺失／无权限处理，以及原Blue · 7520的鼠标／触摸通关和键盘操作。游戏过程中没有产生API写请求。
+
+<a id="portable-runtime"></a>
+## 16. 独立算法与资源包
+
+算法现在放在 `algorithm_runtime/`，无需完整下载 CIS5810 仓库。98 个共享 Python 模块（约 0.9 MB）、小型配置和参考 JSON 与 **Beta_Translator `ff85726d`** 保持逐字节一致。保留这套小型库是为了支持动态导入和原有来源校验；不包含 notebook、训练数据或无关实验。来源说明见 `algorithm_runtime/NOTICE.md` 和已有适配器注释。
+
+| 部分 | 内容 | 交付方式 |
+| --- | --- | --- |
+| 源码 | 算法模块、配置、参考数据、依赖列表和 SHA-256 清单 | 随本仓库代码交付 |
+| `betalab-cases-ff85726d.zip` | 三个原视频、必要观测和初始化输入、三个历史骨架视频、墙面图和离线查看页 | 独立资源包，约 60 MiB |
+| `betalab-models-ff85726d.zip` | 岩点检测、姿态和接触权重、ONNX 缓存、接触模型说明 | 独立资源包，约 635 MiB |
+
+**运行**三个案例需要两个包：即使复用已有观测，加载器仍会核对当时的模型哈希。只看视频可单独解压案例包，打开 `showcase/index.html`。历史预览的尺寸仍是 Trial1/Trial3 身高180 cm、臂展未记录，以及 Corner Study 的170/175 cm；不是165/168 cm的新个性化结果，也不代表刚刚计算。
+
+### 从哪里看算法
+
+| 步骤 | 代码 | 作用 |
+| --- | --- | --- |
+| 视频 → 观测 | `algorithm_runtime/beta_translator/trial_pipeline.py`、`wholebody_pose.py`、`automatic_contacts.py` | 检测岩点和身体关键点，提出接触候选；仍需人工核查 |
+| 身体比例 → 新轨迹 | `backend/compute/fit_trial2.py` → `algorithm_runtime/beta_translator/body_model.py`、`body_user.py`、`body_pipeline.py` | 将身高臂展转换成骨段长度，保持接触顺序／时序，优化新轨迹 |
+| 约束与结果 | `algorithm_runtime/beta_translator/body_articulation.py`、`body_constraints.py`；`backend/compute/prepared_job.py` | 应用和核查约束，导出视频及诊断时间点；约束失败不当作技巧建议 |
+
+准备案例复用已校验的观测，从第二步开始，所以可以不安装可选视觉 Python 依赖；新上传视频分析才需要它们。
+
+从[对应的 GitHub Release](https://github.com/IlinoisZiwei/BetaLab/releases/tag/algorithm-runtime-v1) 下载两个资源包和 `SHA256SUMS.txt`；同页附带匹配的 manifest 和来源说明。
+
+### 不依赖原项目的安装
+
+以下命令在 BetaLab 根目录执行，需要 Python 3.12、FFmpeg/ffprobe 和正常后端／数据库环境（§4）。本次在 Apple Silicon Mac 上测试；队友系统尚待确认。现有 worker 使用 POSIX 进程控制，暂不支持原生 Windows；WSL2/Linux 需要另行验收。
+
+```sh
+python3.12 -m scripts.setup_algorithm
+# 可选：新视频的岩点／姿态／接触提取；还需 Git 和 C++ 编译器。
+python3.12 -m scripts.setup_algorithm --vision
+
+# 安装从上述 Release 下载的匹配资源包。
+python3.12 -m backend.compute.runtime_assets cases /absolute/path/betalab-cases-ff85726d.zip
+python3.12 -m backend.compute.runtime_assets models /absolute/path/betalab-models-ff85726d.zip
+```
+
+安装器新建独立 `.venv`，不复制作者环境，也不通过 `.pth` 引用旧项目。核心科学依赖版本与原环境一致。可选视觉依赖包含固定版本 Detectron2 及其编译扩展。RTMLib 和 MediaPipe 分别要求两个 OpenCV 包名，因此将它们固定为相同版本，防止共享的 `cv2` 被更新版本覆盖；安装结束会执行 `pip check`。
+
+自己的**本地** `.env` 中，将 `BETA_TRANSLATOR_ROOT`、`BETA_TRANSLATOR_PYTHON` 留空，设置 `COMPUTE_MODE=real`，显式开启 `BETALAB_DEMO_COMPUTE_ENABLED=1`。非空的旧路径仍优先；使用内置版本时要清掉失效路径。程序不会自动改动已有配置。
+
+```sh
+algorithm_runtime/.venv/bin/python -m backend.compute.live_cases --iterations 15
+backend/.venv/bin/python -m backend.compute.preflight check --database --vision
+backend/.venv/bin/python -m backend.compute.preflight run --vision
+```
+
+仅运行准备案例可省略 `--vision`；要声称支持新视频分析，必须通过视觉依赖检查。`live_cases` 只检查输入，不求解；Generate 才运行真实算法。源码和资源通过本地哈希校验，不要求原项目的 `.git`。缺失、修改、损坏、重复或不安全的压缩包条目会明确报错；安装不会覆盖已经改动的本地资源。已安装二进制文件和运行产物均被 Git 忽略。
+
+### 把三个案例放进队友的应用
+
+按 §4 完成数据库迁移、目录 seed 和 API 启动后，将 `demo/accounts.example.json` 复制为 `demo/accounts.local.json`，设置自己的本地密码，然后：
+
+```sh
+backend/.venv/bin/python -m backend.db.portable_demo demo/accounts.local.json
+backend/.venv/bin/python -m backend.db.demo_catalog demo/portable-showcase.local.json
+```
+
+第一条命令把校验后的预览复制到私有存储，并生成本地配置；自定义配置输出仅允许放在 `demo/*.local.json` 或仓库外，密码文件创建时即限制为仅本人可读写。第二条复用已有的账号／上传／目录导入流程，保持与旧目录相同的案例标题，避免复用账号时重复导入 Corner Study；不复制别人的账号或数据库。应用中会显示路线关联的原视频和预览；准备并开启上面的案例清单后，这三个精确匹配的录像还能使用真实 Generate。任务保存和重开沿用现有流程。任意新上传视频仍只能先生成待核查输入，后续标定和源动作重建尚未完成；真实技巧比较继续暂缓。
+
+### 本地验证与发布准备
+
+可复现测试：`test_runtime.py` 覆盖路径选择、来源校验、损坏、越界、软链接和安全重复安装。普通后端／数据库测试按 §10 执行。用科学解释器并设置 `BETALAB_RUNTIME_SCIENCE=1` 可运行 `test_runtime_science.py`：对三个案例共做九次真实短区间求解，分别改变身高和臂展。这是接入测试，不是可行性认证；未修改源动作诊断或求解器公式。
+
+维护者用下面的命令从固定版本原工程生成两个包和校验和；命令不上传文件，也不覆盖已有输出目录：
+
+```sh
+python3.12 -m scripts.package_algorithm /absolute/path/Beta_Translator /absolute/path/new-release-folder
+```
+
+两个 ZIP 和 `SHA256SUMS.txt` 通过对应的 GitHub Release 分发，不写入 Git 历史。详细验收日志仍仅保存在本地 `backend/compute/runs/portable-runtime/`。不要分发 `.env`、账号、`.venv`、数据库、备份或测试产物。其他操作系统仍待验证。
+
+**12月4日验收：**普通后端测试发现170项，113项通过，57项按环境条件跳过。全新轻量 venv 成功加载三例并完成短区间求解；独立完整环境通过九次身体尺寸变化测试，以及165/168 cm、两轮优化的三例完整视频导出。输出保留417／976／503帧，每例14个诊断时间点；产物哈希、解码帧数和帧到时间的准确对应均通过。三例基线仍未通过，未比较技巧。隔离 worker 的16项启动检查全部通过。新上传的3秒片段约35秒产生45帧分析结果、50个岩点候选和180条接触记录，仍待人工核查，不可直接生成完整个人骨架。三例目录导入、私有媒体分段读取和保存重开通过，资源包六个视频均可完整解码。求解器报告耗时见本地验收记录，Trial2整例约17分钟。Trial1测试脚本曾缺少原视频路径，修正后复用本轮刚算出的轨迹重试导出。以上不代表新的物理可行性认证，也不是实体设备或浏览器界面的重新验收。
+
+**12月5日复查：**修正 Corner Study 导入标题，与旧目录保持一致；补齐自定义账号配置路径限制。17项运行环境／导入专项测试通过，两个压缩包的文件清单和全部哈希通过，112个算法源码／配置文件与固定版本上游 Git 提交一致。未改动求解器或包内媒体，科学计算验收沿用上方12月4日记录。
+
+**12月5日最新 main 发布检查：**在隔离数据库中发现167项后端测试，115项通过、52项按环境条件跳过。两个资源包在独立工作目录安装成功，三个案例输入加载与九次全新短区间求解通过，分别验证身高和臂展的作用；源码和资源哈希一致。账号、备份和本地测试产物不随提交发布。

@@ -9,13 +9,13 @@ import argparse
 import hashlib
 import json
 import os
+from .runtime import SOURCE_COMMIT as COMMIT, verify_source, verify_group
 from pathlib import Path
 import subprocess
 import sys
 import time
 
 ENGINE='video-inputs-v1'
-COMMIT='ff85726da2fbbd2616c409b01d6c03833ab62ce9'
 
 def digest(path):
     with Path(path).open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
@@ -30,7 +30,9 @@ def run(job):
     import shutil
     source=Path(job['source']);directory=Path(job['directory']);out=directory/'output';out.mkdir()
     root=directory/'inputs';root.mkdir();started=time.monotonic()
-    if subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip()!=COMMIT:raise ValueError('Review changed Beta Translator revision first')
+    verify_source(source)
+    if (source/'manifest.json').is_file():
+        verify_group(source, 'models')
     sys.path.insert(0,str(source))
     from beta_translator import trial_pipeline as pipeline
     from beta_translator.wholebody_pose import WholebodyExtractor

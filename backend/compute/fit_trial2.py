@@ -10,11 +10,11 @@ and contact schedules still come from the prepared Trial2 dataset, not a new upl
 import argparse
 import json
 import math
+from .runtime import verify_source
 from pathlib import Path
 import shutil
-import subprocess
 import sys
-from .prepare_trial2 import SOURCE_COMMIT, VERSION, digest, write
+from .prepare_trial2 import VERSION, digest, write
 
 def profile_for(source, height, span):
     if not all(math.isfinite(v) for v in (height,span)) or not 100<=height<=230 or not 80<=span<=260:
@@ -35,9 +35,7 @@ def fit(source, out, height, span, frames, iterations, render=False, scene_angle
     source, out = source.resolve(), out.resolve()
     if out.exists():
         raise ValueError('Use a new output directory; incomplete/old runs remain inspectable')
-    commit = subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip()
-    if commit != SOURCE_COMMIT:
-        raise ValueError('Review source version before changing the pinned commit')
+    commit = verify_source(source)
     profile = profile_for(source,height,span)
     sys.path.insert(0,str(source))
     from beta_translator.body_model import BodyModel

@@ -14,12 +14,13 @@ import subprocess
 import sys
 import tempfile
 from .prepare_trial2 import SOURCE_COMMIT
+from .runtime import resolve_source, scientific_python, verify_source, verify_group
 from .storage import ENGINE, TRIAL2_SHA256, digest, root
 from backend.database import connect
 
 REPO=Path(__file__).resolve().parents[2]
 
-def check(source=None, database_check=False):
+def check(source=None, database_check=False, require_vision=False):
     checks=[]
     def record(name,ok,detail):
         checks.append(dict(name=name,ok=bool(ok),detail=detail))
@@ -48,32 +49,44 @@ def check(source=None, database_check=False):
         free=shutil.disk_usage(directory).free
         record('storage',free>=2*1024**3,dict(free_gib=round(free/1024**3,2),minimum_free_gib=2,writable=True))
     except (OSError,ValueError):record('storage',False,'Check private directory location, write access and free space')
-    source=source or os.getenv('BETA_TRANSLATOR_ROOT')
-    if source:
-        source=Path(source).resolve()
-        try:
-            commit=subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True,stderr=subprocess.DEVNULL,timeout=10).strip()
-            record('source_revision',commit==SOURCE_COMMIT,dict(actual=commit,expected=SOURCE_COMMIT))
-            record('recording',digest(source/'videos/trial2.mp4')==TRIAL2_SHA256,dict(expected_sha256=TRIAL2_SHA256))
-            from .real_job import input_hashes
-            inputs=input_hashes(source)
-            fingerprint=hashlib.sha256(json.dumps(inputs,sort_keys=True).encode()).hexdigest()
-            record('prepared_evidence',True,dict(file_count=len(inputs),sha256=fingerprint))
-        except (OSError,ValueError,subprocess.SubprocessError):record('prepared_evidence',False,'Pinned source/video/prepared inputs missing or unreadable')
-        scientific=os.getenv('BETA_TRANSLATOR_PYTHON',str(source/'.venv/bin/python'))
-        script='''import json,platform
+    source=resolve_source(source)
+    try:
+        commit=verify_source(source)
+        record('source_revision',commit==SOURCE_COMMIT,dict(actual=commit,expected=SOURCE_COMMIT))
+        if (source/'manifest.json').is_file():
+            for group in ('cases','models'):
+                record(group+'_resources',True,dict(files=verify_group(source,group)))
+        record('recording',digest(source/'videos/trial2.mp4')==TRIAL2_SHA256,dict(expected_sha256=TRIAL2_SHA256))
+        from .real_job import input_hashes
+        inputs=input_hashes(source)
+        fingerprint=hashlib.sha256(json.dumps(inputs,sort_keys=True).encode()).hexdigest()
+        record('prepared_evidence',True,dict(file_count=len(inputs),sha256=fingerprint))
+    except (OSError,ValueError,subprocess.SubprocessError) as error:
+        detail=str(error) if isinstance(error,ValueError) else 'Pinned source/video/prepared inputs missing or unreadable; install the matching resource archives'
+        record('prepared_evidence',False,detail)
+    scientific=str(scientific_python(source))
+    script='''import json,platform
 from importlib.metadata import version
 from beta_translator.body_reference import verify_chain
 from beta_translator.body_leg_reference import verify_leg_chain
 import cv2,numpy,scipy,pandas,matplotlib,fastapi,pydantic,psycopg
 print(json.dumps(dict(python=platform.python_version(),machine=platform.machine(),
-packages={k:version(k) for k in ['numpy','scipy','pandas','matplotlib','opencv-python']},
+packages={k:version(k) for k in ['numpy','scipy','pandas','matplotlib','opencv-contrib-python']},
 arm_chain=bool(verify_chain()['rotational_chain_pass']),leg_chain=bool(verify_leg_chain()['passed']))))'''
+    try:
+        result=json.loads(subprocess.check_output([scientific,'-c',script],cwd=source,text=True,stderr=subprocess.PIPE,timeout=60))
+        record('scientific_environment',result['python'].startswith('3.12.') and result['arm_chain'] and result['leg_chain'],result)
+    except (OSError,ValueError,subprocess.SubprocessError):record('scientific_environment',False,'Use the verified Python 3.12 environment; dependency or anatomy verification failed')
+    if require_vision:
+        script = '''import torch, torchvision, mediapipe, rtmlib, onnxruntime
+from detectron2 import _C
+assert _C.get_compiler_version()
+print("Pose, contact and compiled hold-detector dependencies import successfully")'''
         try:
-            result=json.loads(subprocess.check_output([scientific,'-c',script],cwd=source,text=True,stderr=subprocess.PIPE,timeout=60))
-            record('scientific_environment',result['python'].startswith('3.12.') and result['arm_chain'] and result['leg_chain'],result)
-        except (OSError,ValueError,subprocess.SubprocessError):record('scientific_environment',False,'Use the verified Python 3.12 environment; dependency or anatomy verification failed')
-    else:record('scientific_environment',False,'Set BETA_TRANSLATOR_ROOT')
+            result=subprocess.check_output([str(scientific_python(source)),'-c',script],cwd=source,text=True,stderr=subprocess.PIPE,timeout=60)
+            record('vision_environment',True,result.strip())
+        except (OSError,subprocess.SubprocessError):
+            record('vision_environment',False,'Install optional vision dependencies with scripts.setup_algorithm --vision; check the compiled Detectron2 extension')
     if os.getenv('BETALAB_DEMO_COMPUTE_ENABLED') == '1':
         try:
             from . import live_cases
@@ -109,10 +122,11 @@ def main():
     parser.add_argument('command',choices=('check','run'),default='check',nargs='?')
     parser.add_argument('--source',type=Path)
     parser.add_argument('--database',action='store_true')
+    parser.add_argument('--vision',action='store_true',help='Also require fresh-video pose/hold/contact inference dependencies')
     parser.add_argument('--output',type=Path)
     args=parser.parse_args()
     if args.source:os.environ['BETA_TRANSLATOR_ROOT']=str(args.source.resolve())
-    result=check(args.source,args.database or args.command=='run')
+    result=check(args.source,args.database or args.command=='run',args.vision)
     output=json.dumps(result,indent=2)+'\n'
     if args.output:
         args.output.parent.mkdir(parents=True,exist_ok=True);args.output.write_text(output)

@@ -10,6 +10,7 @@ import fcntl
 import hashlib
 import json
 import os
+from .runtime import verify_source
 from pathlib import Path
 import shutil
 import signal
@@ -46,8 +47,7 @@ def process(job, progress):
     request=job['request']
     if digest(video)!=VIDEO_HASH or digest(source/'videos/trial2.mp4')!=VIDEO_HASH:
         raise ValueError('Video differs from the calibrated Trial2 dataset')
-    if subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip()!=SOURCE_COMMIT:
-        raise ValueError('Beta Translator version changed')
+    verify_source(source)
     hashes=input_hashes(source)
     sys.path.insert(0,str(source))
     from beta_translator.trial2_spatial_data import load_trial2,seed_pose

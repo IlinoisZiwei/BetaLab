@@ -1,0 +1,13 @@
+# Scientific versions from the cited Beta Translator environment.
+numpy==2.5.4
+scipy==1.18.1
+pandas==3.1.0
+# RTMLib and MediaPipe require these two distribution names; keep their shared
+# cv2 binary version identical, as in the cited scientific environment.
+opencv-python==5.0.0.93
+opencv-contrib-python==5.0.0.93
+matplotlib==3.11.2
+pillow==13.0.0
+pyyaml==6.0.3
+osqp==1.0.5
+-r ../backend/requirements.txt

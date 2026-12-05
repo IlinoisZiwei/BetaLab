@@ -9,10 +9,9 @@ import argparse
 import importlib
 import os
 from pathlib import Path
-import subprocess
 import sys
 
-SOURCE_COMMIT = 'ff85726da2fbbd2616c409b01d6c03833ab62ce9'
+from .runtime import SOURCE_COMMIT, verify_source
 ENTRY_POINTS = {
     'trial1': ('trial1_sequence', 'load_inputs', 'trial1_refinement_pipeline', 'run_trial1_refinement'),
     'trial3': ('full_sequence_pipeline', 'load_full_sequence_inputs', 'full_sequence_pipeline', 'run_full_sequence'),
@@ -25,11 +24,7 @@ def run(source, trial, height=180., execute=False):
     if execute and os.getenv('BETALAB_DEMO_COMPUTE_ENABLED') != '1':
         raise ValueError('Live demo computation is disabled; set BETALAB_DEMO_COMPUTE_ENABLED=1 explicitly')
     source = Path(source).resolve()
-    if subprocess.check_output(['git', '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip() != SOURCE_COMMIT:
-        raise ValueError('Unexpected Beta Translator revision')
-    # Refuse modified scientific code; saved demos remain separately readable.
-    if subprocess.check_output(['git', '-C', str(source), 'diff', 'HEAD', '--', 'beta_translator'], text=True):
-        raise ValueError('Scientific code has uncommitted changes')
+    verify_source(source)
     sys.path.insert(0, str(source))
     loader_module, loader, solver_module, solver = ENTRY_POINTS[trial]
     inputs = getattr(importlib.import_module('beta_translator.' + loader_module), loader)(source)

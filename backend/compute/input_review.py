@@ -6,6 +6,7 @@ validator projects selected holds into plane-local coordinates only.
 import hashlib
 import json
 import os
+from .runtime import resolve_source, scientific_python
 from pathlib import Path
 import subprocess
 import sys
@@ -36,10 +37,8 @@ def read(task_id,owner_id):
 
 def save(task_id,owner_id,review):
     result=prepared(task_id,owner_id)
-    source_env=os.getenv('BETA_TRANSLATOR_ROOT')
-    if not source_env:raise HTTPException(503,'Local scientific environment is not configured')
-    source=Path(source_env).resolve()
-    python=Path(os.getenv('BETA_TRANSLATOR_PYTHON',str(source/'.venv/bin/python')))
+    source=resolve_source()
+    python=scientific_python(source)
     summary=storage.resolve(result['artifacts']['input_summary']['storage_key'])
     holds=storage.resolve(result['artifacts']['holds']['storage_key'])
     from . import hold_review

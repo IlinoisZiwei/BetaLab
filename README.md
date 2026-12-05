@@ -4,7 +4,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-A mobile-first climbing prototype built with React, TypeScript, Vite, FastAPI and PostgreSQL. This handbook describes the **implementation and local integration notes updated December 3, 2026**; this does not imply that the deployed site includes every feature. It replaces the separate phase reports and handoff guides; their originals remain in a local-only archive, excluded from Git commits and pushes.
+A mobile-first climbing prototype built with React, TypeScript, Vite, FastAPI and PostgreSQL. This handbook describes the **implementation and local integration notes updated December 5, 2026**; this does not imply that the deployed site includes every feature. It replaces the separate phase reports and handoff guides; their originals remain in a local-only archive, excluded from Git commits and pushes.
 
 ## Contents
 
@@ -23,6 +23,7 @@ A mobile-first climbing prototype built with React, TypeScript, Vite, FastAPI an
 13. [References and version history](#history)
 14. [Local prepared-case generation](#local-generation)
 15. [Interactive climbing playground](#climbing-playground)
+16. [Portable algorithm and resource packs](#portable-runtime)
 
 <a id="overview"></a>
 ## 1. Project overview
@@ -70,6 +71,8 @@ BetaLab-github/
 │   ├── media.py                 Shared byte-range file transport
 │   ├── db/                      Versioned migrations and catalog seed
 │   └── compute/                 Task service, worker and scientific adapters
+├── algorithm_runtime/           Pinned Beta Translator source, manifest and dependency lists
+│   └── videos/outputs/models/    Separately installed resources; ignored by Git
 ├── public/media/                Bundled public demonstration media
 ├── vite/plugins/                Five preview/build plugins
 ├── tests/build/                 Plugin contracts and live dev-server regression
@@ -102,7 +105,7 @@ In the third pass, `src/index.css` contains only font/Tailwind imports and 12 or
 <a id="setup"></a>
 ## 4. Local setup and startup
 
-Run commands from the repository root. Requirements: Node.js 22.12+, Python for the API, Docker Desktop/Compose or an existing PostgreSQL server, and FFmpeg/ffprobe. Real computation additionally requires the pinned CIS5810 checkout and its verified Python 3.12 environment, models and evidence. A clean-machine scientific installation has not been independently validated.
+Run commands from the repository root. Requirements: Node.js 22.12+, Python for the API, Docker Desktop/Compose or an existing PostgreSQL server, and FFmpeg/ffprobe. Real computation additionally requires the bundled Python 3.12 runtime and separate model/case packs (§16); an external pinned CIS5810 checkout is optional. A fresh independent venv was validated on this Mac; other operating systems remain untested.
 
 ### Install and configure
 
@@ -122,12 +125,12 @@ Copy `.env.example` only when creating a new configuration; preserve an existing
 | `UPLOAD_DIR` | Private upload directory; default `./data/uploads` |
 | `COMPUTE_MODE` | `real`; use `mock` only for explicitly synthetic development/testing |
 | `COMPUTE_STORAGE_DIR` | Private artifact directory; default `./data/compute`, never inside `public/` |
-| `BETA_TRANSLATOR_ROOT` | Absolute path to the pinned local Beta_Translator checkout |
-| `BETA_TRANSLATOR_PYTHON` | Optional override; defaults to that checkout's `.venv/bin/python` |
+| `BETA_TRANSLATOR_ROOT` | Optional pinned external checkout; empty uses `algorithm_runtime/` |
+| `BETA_TRANSLATOR_PYTHON` | Optional override; defaults to the selected runtime's `.venv/bin/python` |
 | `COMPUTE_TIMEOUT_SECONDS` | Default 1800; per-job timeout, not a latency promise |
 | `REGISTRATION_ENABLED` / `COOKIE_SECURE` | Local registration policy; secure cookies for an HTTPS deployment |
 
-`.env.example` does not include port 5173 in its origin list. Use the actual Vite port if it selects another. Keep secrets and private data out of Git.
+`.env.example` includes the common localhost ports. Add the exact LAN origin or any other frontend port you use. Keep secrets and private data out of Git.
 
 ### Database
 
@@ -156,7 +159,7 @@ backend/.venv/bin/python -m backend.compute.preflight run
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open `http://127.0.0.1:5173`; API reference is `http://127.0.0.1:8788/docs`. Preflight currently checks Trial2 evidence as well as the scientific environment; it is not a complete new-video model installer. API and worker must share database and storage settings. Environment variables already exported in the shell can override `.env`.
+Open `http://127.0.0.1:5173`; API reference is `http://127.0.0.1:8788/docs`. Preflight checks scientific inputs and dependencies; add `--vision` for fresh-video extraction. The separate installer and resource-pack steps are in §16. API and worker must share database and storage settings. Environment variables already exported in the shell can override `.env`.
 
 Build with `npm run build`; `npm run preview` previews static output and does not replace the API/worker development setup. To stop/start the Compose database without deleting its volume, use `docker compose stop` / `docker compose start`.
 
@@ -526,12 +529,12 @@ The local Generate flow now calls **[CIS5810 Beta_Translator](https://github.com
 
 ### Local startup
 
-1. Use the pinned CIS5810 checkout and a Python 3.12 environment with its scientific dependencies **plus** `backend/requirements.txt`. Keep the existing scientific checkout unchanged if sharing it with coursework: an independent Python 3.12 venv can install the backend requirements and reference the source venv's `lib/python3.12/site-packages` through a local `.pth` file. This overlay depends on that source environment remaining present; it is not a portable installation.
-2. In local `.env`, set `BETA_TRANSLATOR_ROOT`, `BETA_TRANSLATOR_PYTHON`, `COMPUTE_MODE=real` and `BETALAB_DEMO_COMPUTE_ENABLED=1`; configure the database and actual frontend origin. Apply migrations and prepare the existing demo catalog using the local showcase config. Credentials and media remain ignored by Git.
+1. Install the bundled runtime and separate resource packs using §16. An existing pinned CIS5810 checkout remains an optional override. The portable setup creates its own Python 3.12 environment and does not borrow another project's site-packages.
+2. In local `.env`, leave `BETA_TRANSLATOR_ROOT` and `BETA_TRANSLATOR_PYTHON` empty for the bundled runtime; set `COMPUTE_MODE=real` and `BETALAB_DEMO_COMPUTE_ENABLED=1`; configure the database and actual frontend origin. Apply migrations and prepare the existing demo catalog using the local showcase config. Credentials and media remain ignored by Git.
 3. Prepare the registry with the configured scientific interpreter (substitute the configured absolute paths):
 
    ```sh
-   /path/to/scientific/python -m backend.compute.live_cases --source /path/to/Beta_Translator --iterations 15
+   algorithm_runtime/.venv/bin/python -m backend.compute.live_cases --iterations 15
    backend/.venv/bin/python -m backend.compute.preflight run
    ```
 
@@ -615,3 +618,83 @@ BETALAB_PLAYGROUND_BROWSER=1 python -m unittest tests.compute.test_playground_br
 Run the browser check from an environment with Playwright against the local app and ignored showcase account config; optional `BETALAB_REHEARSAL_URL` selects the local/LAN origin and `BETALAB_PLAYGROUND_ACCOUNT` selects an existing local account-config path. Screenshots stay in ignored `backend/compute/runs/ta-rehearsal/playground/`. Viewport/touch-emulation tests do not replace a physical-phone playtest. Game code is included in this repository. Account configuration, backups, private wall images and local test artifacts are excluded from this commit.
 
 Verified locally: 50 frontend/build tests, TypeScript and the production build pass. The level suite checks all 21 starts and complete solutions, angle/length limits, independent resets, catalog coverage and image paths. Browser regression passes for all 20 requested cards at 1280 px and 390 px, including missing/private-image errors, and for the original Blue · 7520 mouse/touch solution and keyboard controls. No gameplay API writes were observed.
+
+<a id="portable-runtime"></a>
+## 16. Portable algorithm and resource packs
+
+The algorithm now lives in `algorithm_runtime/`. No complete CIS5810 checkout is required. The 98 shared Python modules (about 0.9 MB), small configs and reference JSON remain byte-identical to **Beta_Translator `ff85726d`**. Keeping the small library intact preserves dynamic imports and scientific provenance checks; notebooks, training data and unrelated experiments are excluded. Attribution is in `algorithm_runtime/NOTICE.md` and existing adapter docstrings.
+
+| Part | Contents | Distribution |
+| --- | --- | --- |
+| Source | Algorithm modules, configs, reference data, dependency lists and SHA-256 manifest | Included in this repository |
+| `betalab-cases-ff85726d.zip` | Three original recordings, required observations/initializers, three historical skeleton videos, wall thumbnails and offline viewer | Separate resource archive; about 60 MiB |
+| `betalab-models-ff85726d.zip` | Hold detector, pose and contact weights, ONNX caches and contact model card | Separate resource archive; about 635 MiB |
+
+Both packs are required to **run** the three prepared cases: their loaders verify original model hashes even when observations are reused. The cases pack alone supports offline playback: unzip and open `showcase/index.html`. Historical preview profiles remain 180 cm / unspecified span for Trial1 and Trial3, and 170/175 cm for Corner Study. They are not the 165/168 cm personalized results or new computations.
+
+### Where to read the algorithm
+
+| Step | Code | Purpose |
+| --- | --- | --- |
+| Video → observations | `algorithm_runtime/beta_translator/trial_pipeline.py`, `wholebody_pose.py`, `automatic_contacts.py` | Detect holds/body landmarks and propose contacts; manual review remains required |
+| Body proportions → new trajectory | `backend/compute/fit_trial2.py` → `algorithm_runtime/beta_translator/body_model.py`, `body_user.py`, `body_pipeline.py` | Convert height/span to segment lengths, preserve contact order/timing, optimize a new trajectory |
+| Constraints and reporting | `algorithm_runtime/beta_translator/body_articulation.py`, `body_constraints.py`; `backend/compute/prepared_job.py` | Apply and audit constraints, export video plus diagnostic moments; failures are not technique advice |
+
+The prepared-case path starts at the second step using verified observations. This is why prepared generation can run without the optional vision Python packages, while fresh-upload analysis needs them.
+
+Download the packs and `SHA256SUMS.txt` from the [matching GitHub Release](https://github.com/IlinoisZiwei/BetaLab/releases/tag/algorithm-runtime-v1). The release also includes the manifest and source notice.
+
+### Install without the original project
+
+Commands below run from the BetaLab root. Python 3.12, FFmpeg/ffprobe and the normal backend/database setup (§4) are required. This installation is tested on Apple Silicon macOS; the teammate's OS is pending. The current worker uses POSIX process controls, so native Windows is not supported; a WSL2/Linux installation needs separate validation.
+
+```sh
+python3.12 -m scripts.setup_algorithm
+# Optional: fresh-video hold/pose/contact extraction; also needs Git and a C++ compiler.
+python3.12 -m scripts.setup_algorithm --vision
+
+# Install the matching archives downloaded from the release above.
+python3.12 -m backend.compute.runtime_assets cases /absolute/path/betalab-cases-ff85726d.zip
+python3.12 -m backend.compute.runtime_assets models /absolute/path/betalab-models-ff85726d.zip
+```
+
+The installer builds a separate `.venv`; it never copies the author's environment or adds a `.pth` link. Core dependency versions match the source environment. Vision dependencies include the pinned Detectron2 source revision and compiled extension. RTMLib and MediaPipe require both OpenCV distribution names; both are pinned to the same version to prevent a newer shared `cv2` binary replacing the verified version. Installer `pip check` validates dependencies.
+
+In your **local** `.env`, leave `BETA_TRANSLATOR_ROOT` and `BETA_TRANSLATOR_PYTHON` empty, set `COMPUTE_MODE=real`, and explicitly enable `BETALAB_DEMO_COMPUTE_ENABLED=1`. Nonempty legacy paths take precedence; clear stale paths if using the bundle. Your existing settings are not automatically changed.
+
+```sh
+algorithm_runtime/.venv/bin/python -m backend.compute.live_cases --iterations 15
+backend/.venv/bin/python -m backend.compute.preflight check --database --vision
+backend/.venv/bin/python -m backend.compute.preflight run --vision
+```
+
+Omit `--vision` for prepared-case generation only. It must pass before claiming fresh-upload analysis is ready. `live_cases` validates evidence without solving; Generate runs the real solver. Source/pack hashes are checked locally without requiring the original `.git`. Missing, edited, corrupt, duplicate or unsafe archive entries fail clearly; installation does not overwrite changed local resources. Installed binaries and outputs remain Git-ignored.
+
+### Put the three cases into a teammate's app
+
+After database migration/catalog seed and API startup (§4), copy `demo/accounts.example.json` to `demo/accounts.local.json` and choose your own local password. Then:
+
+```sh
+backend/.venv/bin/python -m backend.db.portable_demo demo/accounts.local.json
+backend/.venv/bin/python -m backend.db.demo_catalog demo/portable-showcase.local.json
+```
+
+The first command copies verified previews into private storage and prepares a local config. Custom config output must be in `demo/*.local.json` or outside the repository; password files are created with owner-only permissions. The second uses the existing account/upload/catalog flow and preserves the existing case titles so reusing an account does not duplicate Corner Study. It does not copy another user's account or database. Route-linked originals and previews appear in the app; enabling and preparing the registry above also enables real Generate for these exact recordings. Refresh/reopen remains supported by the existing task flow. Arbitrary uploaded videos still stop at reviewable inputs until calibration/source reconstruction is completed. Real technique comparison remains deferred.
+
+### Local verification and release preparation
+
+Reproducible tests: `test_runtime.py` checks resolution, provenance, corruption, traversal, symlinks and safe repeated installation. Run the ordinary backend/DB suite as in §10. With the scientific interpreter, `BETALAB_RUNTIME_SCIENCE=1` enables `test_runtime_science.py`: nine actual short solves across all three cases independently vary height and arm span. This is an integration check, not a feasibility certificate. Source diagnostics and solver equations are unchanged.
+
+The maintainer command below builds both archives and checksums from the pinned source. It has no upload step and refuses to overwrite an existing output folder:
+
+```sh
+python3.12 -m scripts.package_algorithm /absolute/path/Beta_Translator /absolute/path/new-release-folder
+```
+
+The two ZIPs and `SHA256SUMS.txt` are distributed through the matching GitHub Release, separate from Git history. Detailed acceptance logs remain local under `backend/compute/runs/portable-runtime/`. Do not distribute `.env`, accounts, `.venv`, databases, backups or generated test runs. Other operating systems still need validation.
+
+**December 4 acceptance:** 170 ordinary backend tests discovered, 113 passed and 57 environment-gated tests skipped. A fresh core-only venv loaded all three cases and solved a short interval; the independent full runtime passed nine measurement-effect solves and all three full-duration, two-iteration exports at 165/168 cm. The outputs retain 417/976/503 frames and 14 diagnostic moments per case; artifact hashes, decoded frame counts and exact frame-to-time mapping passed. All three baselines remain failed, with no technique comparison. The isolated worker passed all 16 launch checks. A newly uploaded 3-second clip produced 45 analysis frames, 50 hold candidates and 180 contact rows in about 35 seconds; it remains unreviewed and not generation-ready. Catalog import, private media byte ranges and saved-preview reopening passed for all three cases; all six packaged videos decoded fully. Solver report times are in the local acceptance record; the full Trial2 attempt took about 17 minutes. Trial1 required a test-harness video-path correction before export; its newly computed trajectory was reused for that export retry. This is not a new physical validation or a real-device/browser UI re-test.
+
+**December 5 review:** Fixed the Corner Study import title to match the existing catalog and restricted custom account-config paths. All 17 targeted runtime/import tests passed; both archive inventories and file hashes passed, and all 112 vendored source/config files matched the pinned upstream Git commit. No solver or packaged media changed; the December 4 scientific acceptance above remains the relevant run evidence.
+
+**Publication check on latest main (December 5):** 167 backend tests discovered, 115 passed and 52 environment-gated tests skipped in an isolated database. The release packs installed successfully in a separate worktree, all three input loaders and nine fresh short solves passed, and pinned source/resource hashes matched. The short solves independently verified height and arm-span effects. Accounts, backups and local test outputs are excluded.

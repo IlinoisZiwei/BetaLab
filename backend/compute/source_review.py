@@ -6,6 +6,7 @@ This reviews existing real artifacts; it does not treat them as fresh inference.
 """
 import argparse
 import json
+from .runtime import verify_source
 from pathlib import Path
 import sys
 import time
@@ -19,12 +20,10 @@ def load_npz(path):
 
 
 def review(source,report_path,out,max_nfev=200,reuse_fit=False):
-    import subprocess
     import numpy as np
     source,report_path,out=source.resolve(),report_path.resolve(),out.resolve()
     if out.exists():raise FileExistsError('Choose a new review output directory')
-    if subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip()!=SOURCE_COMMIT:
-        raise ValueError('Review the pinned Beta Translator revision first')
+    verify_source(source)
     sys.path.insert(0,str(source))
     from beta_translator.trial2_scene3d import Trial2Scene
     from beta_translator.trial2_spatial_data import load_trial2

@@ -2,6 +2,7 @@
 import json
 import math
 import os
+from .runtime import resolve_source, scientific_python, verify_source
 from pathlib import Path
 import shutil
 import signal
@@ -46,11 +47,9 @@ def execute(task, worker):
     root=storage.root()
     directory=root/'work'/str(task['id'])
     directory.mkdir(parents=True,exist_ok=False)
-    source_env=os.getenv('BETA_TRANSLATOR_ROOT')
-    if not source_env:
-        raise RuntimeError('Set BETA_TRANSLATOR_ROOT to the verified CIS5810 project')
-    source=Path(source_env).resolve()
-    python=Path(os.getenv('BETA_TRANSLATOR_PYTHON',str(source/'.venv/bin/python')))
+    source=resolve_source()
+    verify_source(source)
+    python=scientific_python(source)
     with database() as db:
         video=service.check_request(db,task['request'],task['owner_id'])
         source_result=None

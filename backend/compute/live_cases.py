@@ -6,6 +6,7 @@ BetaLab owns request authorization, evidence snapshots and task orchestration.
 import hashlib
 import json
 import os
+from .runtime import resolve_source, verify_source
 from pathlib import Path
 from fastapi import HTTPException
 from . import storage
@@ -66,13 +67,9 @@ def verify_files(source, spec):
 
 def prepare(source, destination, iterations=15):
     """Validate all three input loaders, pin hashes; never run a solver."""
-    import subprocess
     import sys
     source = Path(source).resolve()
-    if subprocess.check_output(['git', '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip() != SOURCE_COMMIT:
-        raise ValueError('Review the source revision before enabling computation')
-    if subprocess.check_output(['git', '-C', str(source), 'diff', 'HEAD', '--', 'beta_translator', 'configs', 'data'], text=True):
-        raise ValueError('Source code/configuration has uncommitted changes')
+    verify_source(source)
     if not 1 <= iterations <= 300:
         raise ValueError('Iterations must be between 1 and 300')
     sys.path.insert(0, str(source))
@@ -108,7 +105,7 @@ if __name__ == '__main__':
     from dotenv import load_dotenv
     load_dotenv(Path(__file__).resolve().parents[2] / '.env')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', type=Path, required=True)
+    parser.add_argument('--source', type=Path, default=resolve_source())
     parser.add_argument('--output', type=Path, default=storage.root() / 'live-cases.json')
     parser.add_argument('--iterations', type=int, default=15)
     args = parser.parse_args()

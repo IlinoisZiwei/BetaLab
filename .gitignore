@@ -36,3 +36,10 @@ data/compute/
 
 # Gym B highlight build output (copied into public/media/gym-b/)
 /scripts/gym-b-highlights/out/
+
+# Installed portable algorithm resources; distribute as separate release archives.
+/algorithm_runtime/videos/
+/algorithm_runtime/outputs/
+/algorithm_runtime/models/
+/algorithm_runtime/training_data/
+/algorithm_runtime/showcase/

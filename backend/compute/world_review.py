@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+from .runtime import resolve_source, scientific_python
 from pathlib import Path
 import subprocess
 from fastapi import HTTPException
@@ -70,9 +71,8 @@ def read(task_id,owner_id,version=None,export=False):
 
 def save(task_id,owner_id,review: WorldReview):
     result,payload,hashes = dependencies(task_id,owner_id,review)
-    source = os.getenv('BETA_TRANSLATOR_ROOT')
-    if not source: raise HTTPException(503,'Scientific environment is not configured')
-    python = os.getenv('BETA_TRANSLATOR_PYTHON',str(Path(source)/'.venv/bin/python'))
+    source = resolve_source()
+    python = str(scientific_python(source))
     try:
         process = subprocess.run([python,'-m','backend.compute.world_job'],input=json.dumps(payload),
             text=True,capture_output=True,timeout=90,cwd=Path(__file__).resolve().parents[2])
