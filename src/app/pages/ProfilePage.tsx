@@ -1,5 +1,6 @@
 import { PasswordSettings } from "./PasswordSettings"
 import { ProfilePrivacy } from "./ProfilePrivacy"
+import { ClimbingGoalSetting } from "../../features/calendar/ClimbingGoalSetting"
 import { AppButton, Field } from "../shared"
 import type { AppController } from "../useAppController"
 
@@ -59,6 +60,7 @@ export function ProfilePage({
         </AppButton>
       </div>
       </section>
+      {session && <ClimbingGoalSetting userId={session.user.id} />}
       {session && <ProfilePrivacy session={session} />}
       <section className="profile-edit-section"><h2>Account</h2>
       {session && <PasswordSettings session={session} />}

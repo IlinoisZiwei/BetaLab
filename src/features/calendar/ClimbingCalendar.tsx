@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react"
 import { api, type Gym, type Route, type Session, type UserVideo } from "../../api"
 import { VideoThumbnail } from "../../components/Media"
 import { gradeTier, gradeTiers, hardestGrade } from "./gradeTier"
-import { DEFAULT_GOAL, MAX_GOAL, MIN_GOAL, WallProgress } from "./WallProgress"
+import { WallProgress } from "./WallProgress"
+import { readGoal } from "./goal"
 
 type Entry = {
   id: string
@@ -95,17 +96,7 @@ export function ClimbingCalendar({
   const [feedback, setFeedback] = useState("")
   const [mutationError, setMutationError] = useState("")
   const [busy, setBusy] = useState(false)
-  const goalKey = `betalab.wallGoal.${session.user.id}`
-  const [goal, setGoal] = useState(() => {
-    try {
-      const saved = Number(localStorage.getItem(goalKey))
-      return Number.isInteger(saved) && saved >= MIN_GOAL && saved <= MAX_GOAL ? saved : DEFAULT_GOAL
-    } catch { return DEFAULT_GOAL }
-  })
-  function changeGoal(next: number) {
-    setGoal(next)
-    try { localStorage.setItem(goalKey, String(next)) } catch { /* the goal still works this visit */ }
-  }
+  const [goal] = useState(() => readGoal(session.user.id))
   const entryId = useRef<string | null>(null)
   const mutation = useRef(false)
   const swipe = useRef<{ x: number; y: number; moved: boolean } | null>(null)
@@ -261,7 +252,7 @@ export function ClimbingCalendar({
           {years.map((value) => <option key={value}>{value}</option>)}
         </select></label>
       </header>
-      {data && <WallProgress days={totals[0]} month={dateFormat.format(first)} goal={goal} onGoalChange={changeGoal} />}
+      {data && <WallProgress days={totals[0]} month={dateFormat.format(first)} goal={goal} />}
       <div className="calendar-month-navigation">
         <button type="button" aria-label="Previous month" disabled={year === 2000 && month === 0} onClick={() => showMonth(month - 1)}>‹</button>
         <h3 aria-live="polite">{dateFormat.format(first)}</h3>
@@ -346,7 +337,7 @@ export function ClimbingCalendar({
               aria-pressed={selectedDay === day}
               aria-label={`${day}, ${count} video uploads${climbed ? `, climb logged${top ? `, hardest ${top}` : ""}` : ""}`}
               onClick={() => selectDay(day)}>
-              <span>{index + 1}</span>{top && <small aria-hidden="true">{top}</small>}
+              {index + 1}
             </button>
           })}
         </div>

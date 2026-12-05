@@ -135,9 +135,8 @@
 
 /* Calendar: grade-tier day circles, wall progress, quieter day detail */
 .calendar-month-grid .calendar-day { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; border: 0; background: #e6edf3; transition: transform .15s; }
-.calendar-month-grid .calendar-day small { font-size: 9.5px; font-weight: 700; }
 .calendar-month-grid .calendar-day:active { transform: scale(.94); }
-.calendar-month-grid .calendar-day.is-today > span { text-decoration: underline; text-underline-offset: 3px; }
+.calendar-month-grid .calendar-day.is-today { text-decoration: underline; text-underline-offset: 3px; }
 .calendar-month-grid .calendar-day[aria-pressed=true] { outline: 2px solid #1d405d; outline-offset: 5px; }
 :is(.calendar-month-grid .calendar-day, .calendar-swatch, .calendar-grade-pill).tier-t1 { background: #cfe6f8; color: #183a52; }
 :is(.calendar-month-grid .calendar-day, .calendar-swatch, .calendar-grade-pill).tier-t2 { background: #8dbbe5; color: #12304a; }
@@ -153,19 +152,10 @@
 .wall-progress svg { width: 100%; height: auto; display: block; }
 .wall-progress p { margin: 6px 0 0; text-align: center; font-size: 13px; color: #526b80; }
 .wall-progress strong { color: #20384f; }
-.wall-bg { fill: #e1effc; }
 .wall-hold { fill: #b9cfe3; transition: fill .4s; }
 .wall-hold.is-used { fill: #d66a25; }
-.wall-flag line { stroke: #20384f; stroke-width: 3; stroke-linecap: round; }
-.wall-flag path { fill: #d66a25; }
 .wall-climber { transition: transform 1s cubic-bezier(.4, 1.5, .5, 1); }
 .wall-bob { animation: wall-bob 2.4s ease-in-out infinite; }
-.wc-leg { stroke: #20384f; stroke-width: 5; stroke-linecap: round; fill: none; }
-.wc-top { fill: #d66a25; }
-.wc-arm { stroke: #d66a25; stroke-width: 4.5; stroke-linecap: round; fill: none; }
-.wc-skin { fill: #f1c9a5; }
-.wc-hair { fill: #4a2c1e; }
-.wc-eye { fill: #20384f; }
 .wall-burst circle { fill: #d66a25; animation: wall-burst 1.6s ease-out infinite; }
 .wall-burst .burst-1, .wall-burst .burst-4 { fill: #285c91; }
 .wall-burst .burst-2, .wall-burst .burst-5 { fill: #f2b84b; }
@@ -185,9 +175,13 @@
 .calendar-day-videos button { flex: 0 0 64px; height: 64px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #cfe0ee; }
 .calendar-day-videos :is(img, video) { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-.wall-goal { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; font-size: 13px; color: #526b80; min-height: 36px; }
-.wall-goal button { min-height: 32px; padding: 3px 10px; border-radius: 16px; border: 1px solid #b8ccdc; background: #fff; color: #20384f; font-size: 14px; }
-.wall-goal button:disabled { opacity: .35; }
-.wall-goal .wall-goal-edit { border: 0; background: none; color: #285c91; font-size: 13px; text-decoration: underline; }
-.wall-goal .wall-goal-done { background: #285c91; border-color: #285c91; color: #fff; }
-.wall-goal output { min-width: 56px; text-align: center; font-weight: 700; color: #20384f; }
+
+.wall-progress svg { border-radius: 20px; box-shadow: 0 1px 0 #c9dbea; }
+.wall-hold { fill: #b9cfe3; transition: fill .4s; }
+.wall-hold.is-used { fill: #d66a25; }
+.wall-climber { transition: transform 1.1s cubic-bezier(.4, 1.4, .5, 1); }
+.wall-tail { animation: wall-tail 2.6s ease-in-out infinite; }
+.wall-eye { animation: wall-blink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes wall-tail { 50% { transform: rotate(9deg); } }
+@keyframes wall-blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+@media (prefers-reduced-motion: reduce) { .wall-tail, .wall-eye { animation: none; } }
