@@ -132,3 +132,55 @@
 .phone .library-page .library-tabs button { min-width: 0; min-height: 40px; padding: 6px 4px; white-space: normal; font-size: 12px; }
 .phone .library-page .library-tabs button:focus-visible,
 .my-page-sections button:focus-visible { outline: 2px solid #315fa2; outline-offset: 1px; }
+
+/* Calendar: grade-tier day circles, wall progress, quieter day detail */
+.calendar-month-grid .calendar-day { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; border: 0; background: #e6edf3; transition: transform .15s; }
+.calendar-month-grid .calendar-day small { font-size: 9.5px; font-weight: 700; }
+.calendar-month-grid .calendar-day:active { transform: scale(.94); }
+.calendar-month-grid .calendar-day.is-today > span { text-decoration: underline; text-underline-offset: 3px; }
+.calendar-month-grid .calendar-day[aria-pressed=true] { outline: 2px solid #1d405d; outline-offset: 5px; }
+:is(.calendar-month-grid .calendar-day, .calendar-swatch, .calendar-grade-pill).tier-t1 { background: #cfe6f8; color: #183a52; }
+:is(.calendar-month-grid .calendar-day, .calendar-swatch, .calendar-grade-pill).tier-t2 { background: #8dbbe5; color: #12304a; }
+:is(.calendar-month-grid .calendar-day, .calendar-swatch, .calendar-grade-pill).tier-t3 { background: #3f7bb8; color: #fff; }
+:is(.calendar-month-grid .calendar-day, .calendar-swatch, .calendar-grade-pill).tier-t4 { background: #1f4a7a; color: #fff; }
+:is(.calendar-month-grid .calendar-day, .calendar-swatch, .calendar-grade-pill).tier-visit { background: #d4e0ea; color: #183a52; }
+.calendar-month-grid .calendar-day.has-video, .calendar-swatch.has-video { box-shadow: 0 0 0 1.5px #fff, 0 0 0 3.5px #d66a25; }
+.calendar-legend { gap: 6px 12px; margin-top: 4px; }
+.calendar-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 4px; background: #e6edf3; }
+.calendar-swatch.has-video { background: #fff; }
+
+.wall-progress { margin: 6px 0 2px; }
+.wall-progress svg { width: 100%; height: auto; display: block; }
+.wall-progress p { margin: 6px 0 0; text-align: center; font-size: 13px; color: #526b80; }
+.wall-progress strong { color: #20384f; }
+.wall-bg { fill: #e1effc; }
+.wall-hold { fill: #b9cfe3; transition: fill .4s; }
+.wall-hold.is-used { fill: #d66a25; }
+.wall-flag line { stroke: #20384f; stroke-width: 3; stroke-linecap: round; }
+.wall-flag path { fill: #d66a25; }
+.wall-climber { transition: transform 1s cubic-bezier(.4, 1.5, .5, 1); }
+.wall-bob { animation: wall-bob 2.4s ease-in-out infinite; }
+.wc-leg { stroke: #20384f; stroke-width: 5; stroke-linecap: round; fill: none; }
+.wc-top { fill: #d66a25; }
+.wc-arm { stroke: #d66a25; stroke-width: 4.5; stroke-linecap: round; fill: none; }
+.wc-skin { fill: #f1c9a5; }
+.wc-hair { fill: #4a2c1e; }
+.wc-eye { fill: #20384f; }
+.wall-burst circle { fill: #d66a25; animation: wall-burst 1.6s ease-out infinite; }
+.wall-burst .burst-1, .wall-burst .burst-4 { fill: #285c91; }
+.wall-burst .burst-2, .wall-burst .burst-5 { fill: #f2b84b; }
+.burst-0 { --dx: -26px; --dy: -8px; } .burst-1 { --dx: -14px; --dy: -22px; } .burst-2 { --dx: 0px; --dy: -28px; }
+.burst-3 { --dx: 14px; --dy: -22px; } .burst-4 { --dx: 26px; --dy: -8px; } .burst-5 { --dx: 0px; --dy: 12px; }
+@keyframes wall-bob { 50% { transform: translateY(-1.5px); } }
+@keyframes wall-burst { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .wall-climber { transition: none; }
+  .wall-bob, .wall-burst circle { animation: none; }
+}
+
+.calendar-entry-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.calendar-grade-pill { display: grid; place-items: center; min-width: 40px; height: 28px; padding: 0 8px; border-radius: 14px; font-size: 12px; font-weight: 700; }
+.calendar-day-videos p { margin: 12px 0 6px; font-size: 12px; color: #526b80; }
+.calendar-day-videos > div { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.calendar-day-videos button { flex: 0 0 64px; height: 64px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #cfe0ee; }
+.calendar-day-videos :is(img, video) { width: 100%; height: 100%; object-fit: cover; display: block; }

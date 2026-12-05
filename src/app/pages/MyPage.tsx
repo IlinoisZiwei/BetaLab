@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ApiError, type Session } from '../../api'
+import { ApiError, type Session, type UserVideo } from '../../api'
 import { socialApi, type SocialStats } from '../../features/community/social'
 import type { AppController } from '../useAppController'
 import { ClimbingCalendar } from "../../features/calendar/ClimbingCalendar"
@@ -70,9 +70,21 @@ export function MyPage({ session, libraryProps, computeContent }: Props) {
       <button type="button" aria-pressed={section === 'calendar'} onClick={() => setSection('calendar')}>My Calendar</button>
     </nav>
   </>
+  const openVideo = (video: UserVideo) => {
+    const route = libraryProps.catalogRoutes.find((item) => item.id === video.route_id)
+    if (!route) return
+    libraryProps.setSelectedRoute(route)
+    libraryProps.setSelectedGym(route.gym)
+    libraryProps.setActiveAttemptId(video.id)
+    libraryProps.setHasAttempt(true)
+    libraryProps.setWorkspaceEntry('attempt')
+    libraryProps.setWorkspaceSource(video.title)
+    libraryProps.go('workspace')
+  }
   if (section === 'library') return <LibraryPage {...libraryProps} pageIntro={intro} computeContent={computeContent} />
   return <main className="screen with-header library-page">
     {intro}
-    <ClimbingCalendar key={session.user.id} session={session} catalog={libraryProps.calendarCatalog} />
+    <ClimbingCalendar key={session.user.id} session={session} catalog={libraryProps.calendarCatalog}
+      videos={libraryProps.myVideos} openVideo={openVideo} />
   </main>
 }

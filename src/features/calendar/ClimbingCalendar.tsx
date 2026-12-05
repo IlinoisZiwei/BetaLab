@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { api, type Gym, type Route, type Session } from "../../api"
+import { api, type Gym, type Route, type Session, type UserVideo } from "../../api"
+import { VideoThumbnail } from "../../components/Media"
+import { gradeTier, gradeTiers, hardestGrade } from "./gradeTier"
+import { WallProgress } from "./WallProgress"
 
 type Entry = {
   id: string
@@ -69,9 +72,13 @@ function MonthChange({ value, previous }: { value: number; previous?: number }) 
 export function ClimbingCalendar({
   session,
   catalog,
+  videos = [],
+  openVideo,
 }: {
   session: Session
   catalog: { gyms: Gym[]; routes: Route[] } | null
+  videos?: UserVideo[]
+  openVideo?: (video: UserVideo) => void
 }) {
   const [year, setYear] = useState(() => new Date().getUTCFullYear())
   const [month, setMonth] = useState(() => new Date().getUTCMonth())
@@ -231,6 +238,7 @@ export function ClimbingCalendar({
   const years = [...new Set([year, Number(today.slice(0, 4)), ...(calendar?.data.years ?? [])])].sort((a, b) => b - a)
   const selectedEntries = entries.filter((entry) => entry.day === selectedDay)
   const selectedUploads = uploads.filter((entry) => entry.day === selectedDay)
+  const selectedVideos = videos.filter((video) => new Date(video.created_at).toISOString().slice(0, 10) === selectedDay)
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
   const gymRoutes = catalog?.routes.filter((route) => route.gym_id === gymId).sort((a, b) => a.name.localeCompare(b.name)) ?? []
 
@@ -242,6 +250,7 @@ export function ClimbingCalendar({
           {years.map((value) => <option key={value}>{value}</option>)}
         </select></label>
       </header>
+      {data && <WallProgress days={totals[0]} month={dateFormat.format(first)} />}
       <div className="calendar-month-navigation">
         <button type="button" aria-label="Previous month" disabled={year === 2000 && month === 0} onClick={() => showMonth(month - 1)}>‹</button>
         <h3 aria-live="polite">{dateFormat.format(first)}</h3>
@@ -318,20 +327,23 @@ export function ClimbingCalendar({
           {Array.from({ length: daysInMonth }, (_, index) => {
             const day = `${monthKey}-${String(index + 1).padStart(2, "0")}`
             const count = uploads.filter((entry) => entry.day === day).reduce((total, entry) => total + entry.count, 0)
-            const level = count === 0 ? 0 : count < 2 ? 1 : count < 4 ? 2 : count < 7 ? 3 : 4
             const climbed = climbingDays.has(day)
-            return <button key={day} type="button" className={`calendar-day level-${level}`}
+            const top = climbed ? hardestGrade(entries.filter((entry) => entry.day === day).map((entry) => entry.grade)) : null
+            const tier = climbed ? (gradeTier(top) ?? "visit") : "none"
+            return <button key={day} type="button"
+              className={`calendar-day tier-${tier}${count > 0 ? " has-video" : ""}${day === today ? " is-today" : ""}`}
               aria-pressed={selectedDay === day}
-              aria-label={`${day}, ${count} video uploads${climbed ? ", climb logged" : ""}`}
+              aria-label={`${day}, ${count} video uploads${climbed ? `, climb logged${top ? `, hardest ${top}` : ""}` : ""}`}
               onClick={() => selectDay(day)}>
-              {index + 1}{climbed && <i className="calendar-climb-dot" aria-hidden="true" />}
+              <span>{index + 1}</span>{top && <small aria-hidden="true">{top}</small>}
             </button>
           })}
         </div>
       </section>
-      <div className="calendar-legend">
-        <span><i className="calendar-climb-dot" />Climb logged</span>
-        <span><i className="calendar-day level-3" />Video uploads</span>
+      <div className="calendar-legend" aria-label="Legend">
+        {gradeTiers.map(({ tier, label }) => <span key={tier}><i className={`calendar-swatch tier-${tier}`} />{label}</span>)}
+        <span><i className="calendar-swatch tier-visit" />Gym visit</span>
+        <span><i className="calendar-swatch has-video" />Video uploaded</span>
       </div>
 
       <section className="calendar-detail" aria-label="Selected day">
@@ -364,6 +376,7 @@ export function ClimbingCalendar({
         {data && selectedEntries.length === 0 && selectedUploads.length === 0 && <p>No climbs or uploads recorded this day.</p>}
         {selectedEntries.length > 0 && <ul className="calendar-entry-list">
           {selectedEntries.map((entry) => <li key={entry.id}>
+            <span className={`calendar-grade-pill tier-${gradeTier(entry.grade) ?? "visit"}`} aria-hidden="true">{entry.grade ?? "·"}</span>
             <div><strong>{entry.route ?? "Gym visit"}</strong><small>{entry.gym}{entry.grade && ` · ${entry.grade}`}</small></div>
             {confirmRemove === entry.id ? <span className="calendar-remove-actions">
               <button type="button" disabled={busy} onClick={() => void removeEntry(entry.id)}>Confirm remove</button>
@@ -371,7 +384,15 @@ export function ClimbingCalendar({
             </span> : <button type="button" onClick={() => setConfirmRemove(entry.id)} aria-label={`Remove ${entry.route ?? entry.gym} entry`}>Remove</button>}
           </li>)}
         </ul>}
-        {selectedUploads.map((entry) => <p key={entry.gym}>{entry.gym} · {entry.count} video uploads · {entry.routes} recorded routes</p>)}
+        {selectedVideos.length > 0 && openVideo ? <div className="calendar-day-videos">
+          <p>Videos uploaded this day</p>
+          <div>
+            {selectedVideos.map((video) => <button key={video.id} type="button" onClick={() => openVideo(video)}
+              aria-label={`Watch ${video.title}`}>
+              <VideoThumbnail src={video.content_url} alt={`${video.title} first frame`} />
+            </button>)}
+          </div>
+        </div> : selectedUploads.map((entry) => <p key={entry.gym}>{entry.gym} · {entry.count} video uploads · {entry.routes} recorded routes</p>)}
       </section>
 
       {data && <section className="calendar-photos" aria-label="Monthly climbing photos">
