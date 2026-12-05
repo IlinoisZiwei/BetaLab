@@ -1,36 +1,49 @@
 import { useEffect, useState } from "react"
 
-export const WALL_GOAL = 8
+export const DEFAULT_GOAL = 8
+export const MIN_GOAL = 1
+export const MAX_GOAL = 31
+const MAX_HOLDS = 12
 
-// One hold per climbing day: the climber moves up the wall as the month fills.
-// Position is only decoration; the text below the picture carries the numbers.
-function hold(index: number) {
-  const step = index / WALL_GOAL
+// The climber moves up one step as the month fills; the climber's position is only
+// decoration, so the text below the picture carries the real numbers.
+function hold(index: number, steps: number) {
+  const step = index / steps
   return { x: 32 + step * 236, y: 98 - step * 36 + (index % 2 ? -7 : 5) }
 }
 
-export function WallProgress({ days, month }: { days: number; month: string }) {
-  const clamped = Math.min(days, WALL_GOAL)
+export function WallProgress({ days, month, goal, onGoalChange }: {
+  days: number
+  month: string
+  goal: number
+  onGoalChange: (goal: number) => void
+}) {
+  const steps = Math.min(goal, MAX_HOLDS)
+  const clamped = Math.min(days, goal)
+  const target = Math.round((clamped / goal) * steps)
   const [shown, setShown] = useState(0)
+  const [editing, setEditing] = useState(false)
   useEffect(() => {
-    const id = requestAnimationFrame(() => setShown(clamped))
+    const id = requestAnimationFrame(() => setShown(target))
     return () => cancelAnimationFrame(id)
-  }, [clamped])
-  const at = hold(shown)
-  const done = days >= WALL_GOAL
-  const left = WALL_GOAL - clamped
+  }, [target])
+  const at = hold(Math.min(shown, steps), steps)
+  const top = hold(steps, steps)
+  const done = days >= goal
+  const left = goal - clamped
+  const change = (next: number) => onGoalChange(Math.min(MAX_GOAL, Math.max(MIN_GOAL, next)))
   return (
     <section className={`wall-progress${done ? " is-done" : ""}`} aria-label={`Wall progress for ${month}`}>
       <svg viewBox="0 0 320 112" role="img"
-        aria-label={`${clamped} of ${WALL_GOAL} climbing days this month${done ? ", top of the wall" : ""}`}>
+        aria-label={`${clamped} of ${goal} climbing days this month${done ? ", top of the wall" : ""}`}>
         <rect x="2" y="2" width="316" height="108" rx="18" className="wall-bg" />
-        {Array.from({ length: WALL_GOAL + 1 }, (_, i) => {
-          const p = hold(i)
-          return <ellipse key={i} cx={p.x} cy={p.y} rx={i === WALL_GOAL ? 0 : 6.5} ry="4.6"
+        {Array.from({ length: steps }, (_, i) => {
+          const p = hold(i, steps)
+          return <ellipse key={i} cx={p.x} cy={p.y} rx="6.5" ry="4.6"
             transform={`rotate(${i % 2 ? -18 : 14} ${p.x} ${p.y})`}
-            className={`wall-hold${i <= clamped ? " is-used" : ""}`} />
+            className={`wall-hold${i <= target ? " is-used" : ""}`} />
         })}
-        <g className="wall-flag" transform={`translate(${hold(WALL_GOAL).x + 22} ${hold(WALL_GOAL).y + 2})`}>
+        <g className="wall-flag" transform={`translate(${top.x + 22} ${top.y + 2})`}>
           <line x1="0" y1="2" x2="0" y2="-26" />
           <path d="M0 -26 l17 6 l-17 6z" />
         </g>
@@ -50,11 +63,22 @@ export function WallProgress({ days, month }: { days: number; month: string }) {
         </g>
         {done && <g className="wall-burst" aria-hidden="true">
           {[0, 1, 2, 3, 4, 5].map((i) => <circle key={i} r="3" className={`burst-${i}`}
-            cx={hold(WALL_GOAL).x} cy={hold(WALL_GOAL).y - 36} />)}
+            cx={top.x} cy={top.y - 36} />)}
         </g>}
       </svg>
-      <p>{done ? "Top of the wall! You climbed all month." :
-        <><strong>{clamped}</strong> of {WALL_GOAL} climbing days · {left} to the top</>}</p>
+      <p>{done ? "Top of the wall! You hit your goal." :
+        <><strong>{clamped}</strong> of {goal} climbing days · {left} to the top</>}</p>
+      <div className="wall-goal">
+        {editing ? <>
+          <span id="wall-goal-label">Monthly goal</span>
+          <button type="button" aria-label="Fewer days" disabled={goal <= MIN_GOAL} onClick={() => change(goal - 1)}>−</button>
+          <output aria-labelledby="wall-goal-label">{goal} days</output>
+          <button type="button" aria-label="More days" disabled={goal >= MAX_GOAL} onClick={() => change(goal + 1)}>+</button>
+          <button type="button" className="wall-goal-done" onClick={() => setEditing(false)}>Done</button>
+        </> : <button type="button" className="wall-goal-edit" onClick={() => setEditing(true)}>
+          Goal: {goal} days a month · Change
+        </button>}
+      </div>
     </section>
   )
 }

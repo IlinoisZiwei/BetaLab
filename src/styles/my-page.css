@@ -184,3 +184,10 @@
 .calendar-day-videos > div { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
 .calendar-day-videos button { flex: 0 0 64px; height: 64px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #cfe0ee; }
 .calendar-day-videos :is(img, video) { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.wall-goal { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; font-size: 13px; color: #526b80; min-height: 36px; }
+.wall-goal button { min-height: 32px; padding: 3px 10px; border-radius: 16px; border: 1px solid #b8ccdc; background: #fff; color: #20384f; font-size: 14px; }
+.wall-goal button:disabled { opacity: .35; }
+.wall-goal .wall-goal-edit { border: 0; background: none; color: #285c91; font-size: 13px; text-decoration: underline; }
+.wall-goal .wall-goal-done { background: #285c91; border-color: #285c91; color: #fff; }
+.wall-goal output { min-width: 56px; text-align: center; font-weight: 700; color: #20384f; }
