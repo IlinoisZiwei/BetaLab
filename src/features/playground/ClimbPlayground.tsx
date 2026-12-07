@@ -12,6 +12,7 @@ const INTRO = "Drag a hand or foot onto a marked hold. Reach the flag!"
 export default function ClimbPlayground({ level, gym, name, grade, onClose }: {
   level: Level; gym: string; name: string; grade: string; onClose: () => void
 }) {
+  const phone = document.querySelector<HTMLElement>(".prototype-shell > .phone")
   const [view, setView] = useState(() => createScene(level))
   const scene = useRef(view)
   const move = useRef<Move | null>(null)
@@ -62,15 +63,18 @@ export default function ClimbPlayground({ level, gym, name, grade, onClose }: {
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null
     const oldOverflow = document.body.style.overflow
-    const appRoot = document.getElementById("root")
-    const oldInert = appRoot?.inert ?? false
-    if (appRoot) appRoot.inert = true
+    const background = phone
+      ? Array.from(phone.children).filter((child): child is HTMLElement =>
+          child instanceof HTMLElement && !child.contains(dialog.current))
+      : [document.getElementById("root")].filter((child): child is HTMLElement => child !== null)
+    const previouslyInert = background.map(child => child.inert)
+    background.forEach(child => { child.inert = true })
     document.body.style.overflow = "hidden"
     close.current?.focus()
     const keydown = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose() }
       if (event.key !== "Tab") return
-      const controls = Array.from(dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled), [tabindex='0']") ?? [])
+      const controls = Array.from(dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input, [tabindex='0']") ?? [])
         .filter(element => element.getClientRects().length > 0)
       const first = controls[0], last = controls[controls.length - 1]
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
@@ -80,10 +84,10 @@ export default function ClimbPlayground({ level, gym, name, grade, onClose }: {
     return () => {
       document.removeEventListener("keydown", keydown, true)
       document.body.style.overflow = oldOverflow
-      if (appRoot) appRoot.inert = oldInert
+      background.forEach((child, i) => { child.inert = previouslyInert[i] })
       previousFocus?.focus()
     }
-  }, [onClose])
+  }, [onClose, phone])
 
   useEffect(() => {
     let frame = 0, previous = 0, accumulator = 0
@@ -233,6 +237,6 @@ export default function ClimbPlayground({ level, gym, name, grade, onClose }: {
           </aside>
         </div>
       </div>
-    </div>, document.body,
+    </div>, phone ?? document.body,
   )
 }

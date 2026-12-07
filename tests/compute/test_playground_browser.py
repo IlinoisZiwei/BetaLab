@@ -58,6 +58,11 @@ class PlaygroundBrowserTest(unittest.TestCase):
                         entry.click()
                         dialog = page.get_by_role('dialog', name='Find your way up.')
                         expect(dialog).to_be_visible()
+                        phone = page.locator('.prototype-shell > .phone').bounding_box()
+                        bounds = dialog.bounding_box()
+                        for dimension in ('x', 'y', 'width', 'height'):
+                            self.assertAlmostEqual(bounds[dimension], phone[dimension], delta=3)
+                        self.assertGreater(bounds['height'], bounds['width'])
                         expect(dialog.locator('[data-hold]')).to_have_count(9)
                         image = dialog.locator('image')
                         self.assertTrue(image.get_attribute('href').endswith('IMG_7520_blue.jpg'))
